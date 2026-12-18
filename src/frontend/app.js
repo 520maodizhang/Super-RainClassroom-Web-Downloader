@@ -721,6 +721,89 @@ btnCloseModal.addEventListener("click", () => {
   activeDownloadLessonId = null;
 });
 
+// ---------- Folder picker ----------
+const folderModal = document.getElementById("folder-modal");
+const folderPathEl = document.getElementById("folder-path");
+const folderListEl = document.getElementById("folder-list");
+const folderShortcutsEl = document.getElementById("folder-shortcuts");
+let folderCurrentPath = "";
+
+async function loadFolderList(path) {
+  folderPathEl.textContent = "正在读取...";
+  try {
+    const res = await fetch(`/api/fs/list?path=${encodeURIComponent(path || "")}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    folderCurrentPath = data.current;
+    folderPathEl.textContent = data.current;
+    folderListEl.innerHTML = "";
+    if (data.error) {
+      const div = document.createElement("div");
+      div.style.cssText = "padding:0.75rem;color:#e57373;font-size:0.85rem;";
+      div.textContent = `无法读取该目录：${data.error}`;
+      folderListEl.appendChild(div);
+      return;
+    }
+    if (!data.entries || data.entries.length === 0) {
+      const div = document.createElement("div");
+      div.style.cssText = "padding:0.75rem;color:var(--text-sub);font-size:0.85rem;";
+      div.textContent = "（此文件夹下没有子文件夹，可直接选当前文件夹）";
+      folderListEl.appendChild(div);
+      return;
+    }
+    data.entries.forEach((entry) => {
+      const row = document.createElement("div");
+      row.style.cssText = "padding:0.4rem 0.6rem;cursor:pointer;border-radius:6px;font-size:0.85rem;display:flex;align-items:center;gap:0.5rem;";
+      row.textContent = `📁 ${entry.name}`;
+      row.title = entry.path;
+      row.onmouseenter = () => (row.style.background = "rgba(255,255,255,0.06)");
+      row.onmouseleave = () => (row.style.background = "transparent");
+      row.onclick = () => loadFolderList(entry.path);
+      row.ondblclick = () => {
+        document.getElementById("setting-download-dir").value = entry.path;
+        folderModal.classList.add("hidden");
+      };
+      folderListEl.appendChild(row);
+    });
+  } catch (err) {
+    folderPathEl.textContent = `读取失败：${err.message}`;
+  }
+}
+
+async function openFolderPicker() {
+  folderModal.classList.remove("hidden");
+  folderShortcutsEl.innerHTML = "";
+  try {
+    const res = await fetch("/api/fs/roots");
+    const data = await res.json();
+    (data.roots || []).forEach((root) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn btn-outline";
+      btn.style.cssText = "font-size:0.75rem;padding:0.3rem 0.6rem;";
+      btn.textContent = root.name;
+      btn.onclick = () => loadFolderList(root.path);
+      folderShortcutsEl.appendChild(btn);
+    });
+  } catch {}
+  const current = document.getElementById("setting-download-dir").value.trim();
+  await loadFolderList(current || "");
+}
+
+document.getElementById("btn-pick-folder").addEventListener("click", openFolderPicker);
+document.getElementById("btn-folder-up").addEventListener("click", async () => {
+  const res = await fetch(`/api/fs/list?path=${encodeURIComponent(folderCurrentPath)}`);
+  const data = await res.json();
+  if (data.parent) await loadFolderList(data.parent);
+});
+document.getElementById("btn-folder-here").addEventListener("click", () => {
+  document.getElementById("setting-download-dir").value = folderCurrentPath;
+  folderModal.classList.add("hidden");
+});
+document.getElementById("btn-folder-cancel").addEventListener("click", () => {
+  folderModal.classList.add("hidden");
+});
+
 // Start application
 initTheme();
 checkSession();

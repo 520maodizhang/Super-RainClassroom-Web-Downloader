@@ -1,5 +1,5 @@
 import { promises as fs } from "fs";
-import { join } from "path";
+import { join, resolve } from "path";
 import { loadConfig, updateConfig } from "./config";
 import { getMockResponse } from "./har-parser";
 import { PDFDocument } from "pdf-lib";
@@ -13,6 +13,16 @@ const MOCK_JPEG = Buffer.from(
 
 export function cleanFilename(name: string): string {
   return name.replace(/[\\/:*?"<>|]/g, "_").trim();
+}
+
+/**
+ * Resolve the configured download directory against the project root.
+ * Absolute paths (e.g. D:\课件) are used as-is; relative paths stay relative to cwd.
+ * Exported for unit testing.
+ */
+export function resolveDownloadDir(downloadDir: string, cwd: string = process.cwd()): string {
+  const dir = (downloadDir || "").trim() || "downloads";
+  return resolve(cwd, dir);
 }
 
 // WebSocket progress clients Set
@@ -335,7 +345,7 @@ export async function downloadLesson(
     if (leafType === 5 || leafType === 9) {
       const cleanCourse = cleanFilename(courseName);
       const cleanTitle = cleanFilename(lessonTitle);
-      const targetDir = join(process.cwd(), config.downloadDir, cleanCourse, `${String(lessonIndex).padStart(2, "0")}_${cleanTitle}`);
+      const targetDir = resolve(resolveDownloadDir(config.downloadDir), cleanCourse, `${String(lessonIndex).padStart(2, "0")}_${cleanTitle}`);
       await fs.mkdir(targetDir, { recursive: true });
 
       // Refresh XuetangX authentication automatically
@@ -537,7 +547,7 @@ export async function downloadLesson(
 
     const cleanCourse = cleanFilename(courseName);
     const cleanTitle = cleanFilename(lessonTitle);
-    const courseDir = join(process.cwd(), config.downloadDir, cleanCourse);
+    const courseDir = resolve(resolveDownloadDir(config.downloadDir), cleanCourse);
     const problemDir = join(courseDir, "problem");
     await fs.mkdir(problemDir, { recursive: true });
 

@@ -144,7 +144,11 @@
           <div id="settings-tab-content" class="settings-tab-content hidden">
             <div class="settings-group">
               <label for="setting-download-dir">下载输出目录：</label>
-              <input type="text" id="setting-download-dir" class="input-control" placeholder="downloads">
+              <div style="display: flex; gap: 0.5rem; align-items: stretch;">
+                <input type="text" id="setting-download-dir" class="input-control" placeholder="downloads" style="flex: 1;">
+                <button type="button" id="btn-pick-folder" class="btn btn-outline" style="white-space: nowrap;">📁 选择文件夹</button>
+              </div>
+              <span style="font-size: 0.75rem; color: var(--text-sub);">填绝对路径（如 D:\课件）会直接存到那里；留空则存到项目内的 downloads 文件夹。</span>
             </div>
 
             <div class="settings-group">
@@ -232,6 +236,21 @@
     </footer>
   </div>
 
+  <!-- Folder Picker Modal -->
+  <div id="folder-modal" class="modal hidden">
+    <div class="modal-content card" style="max-width: 640px;">
+      <h3>选择下载文件夹</h3>
+      <div id="folder-path" style="font-size: 0.8rem; color: var(--text-sub); word-break: break-all; margin-bottom: 0.5rem;">正在读取...</div>
+      <div id="folder-shortcuts" style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem;"></div>
+      <div id="folder-list" style="max-height: 300px; overflow-y: auto; border: 1px solid var(--card-border); border-radius: 8px; padding: 0.4rem;"></div>
+      <div class="modal-actions">
+        <button type="button" id="btn-folder-up" class="btn btn-outline">↑ 上一级</button>
+        <button type="button" id="btn-folder-here" class="btn">选当前文件夹</button>
+        <button type="button" id="btn-folder-cancel" class="btn btn-outline">取消</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Progress Modal -->
   <div id="progress-modal" class="modal hidden">
     <div class="modal-content card">
@@ -250,6 +269,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=1.0.2"></script>
+  <script src="/app.js?v=1.0.3"></script>
 </body>
 </html>

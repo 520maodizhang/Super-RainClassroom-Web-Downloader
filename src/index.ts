@@ -1,10 +1,12 @@
 import { Elysia } from "elysia";
 import { staticPlugin } from "@elysiajs/static";
+import { existsSync } from "fs";
 import { loadConfig, updateConfig, Config } from "./backend/config";
 import { handleAuthWebSocket } from "./backend/auth";
 import { initHarIndex } from "./backend/har-parser";
 import { offlinePlugin } from "./backend/offline-routes";
 import { downloadPlugin } from "./backend/download-routes";
+import { readDirectory, quickRoots, normalizePath } from "./backend/fs-browser";
 
 // Initialize HAR mock entries
 await initHarIndex();
@@ -70,6 +72,22 @@ export const app = new Elysia()
         authenticated: !!updated.cookies.sessionid
       }
     };
+  })
+  // 3.5 Directory browser for the "choose download folder" picker
+  .get("/api/fs/roots", () => {
+    // Only return drives that actually exist to avoid a wall of dead C:..Z: entries.
+    const roots = quickRoots().filter((r) => {
+      try {
+        return existsSync(r.path);
+      } catch {
+        return false;
+      }
+    });
+    return { roots };
+  })
+  .get("/api/fs/list", async ({ query }: { query: { path?: string } }) => {
+    const result = await readDirectory(query.path || "");
+    return result;
   })
   // 4. WebSocket route proxying WeChat QR authentication
   .ws("/api/auth/ws", {

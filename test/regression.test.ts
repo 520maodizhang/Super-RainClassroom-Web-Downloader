@@ -1,5 +1,7 @@
 import { expect, test, describe } from "bun:test";
 import { currentTermCode, isActiveTerm } from "../src/backend/term";
+import { resolveDownloadDir } from "../src/backend/downloader";
+import { normalizePath, parentOf } from "../src/backend/fs-browser";
 import {
   applyConfigUpdate,
   validateConfigUpdates,
@@ -193,5 +195,35 @@ describe("Config update merge — site change clears stale session", () => {
     });
     expect(config.cookies.sessionid).toBe("");
     expect(config.cookies.csrftoken).toBe("");
+  });
+});
+
+describe("Download directory resolution (absolute path bug)", () => {
+  test("absolute Windows path is used as-is, not appended under the project", () => {
+    const cwd = "C:\\Projects\\RainClassroom-Exam-Downloader";
+    expect(resolveDownloadDir("D:\\我的课件", cwd)).toBe("D:\\我的课件");
+    expect(resolveDownloadDir("C:/Users/mac/Downloads", cwd)).toBe("C:\\Users\\mac\\Downloads");
+  });
+
+  test("relative path stays under project root", () => {
+    const cwd = "C:\\Projects\\RainClassroom-Exam-Downloader";
+    expect(resolveDownloadDir("downloads", cwd)).toBe("C:\\Projects\\RainClassroom-Exam-Downloader\\downloads");
+  });
+
+  test("empty / whitespace dir defaults to downloads", () => {
+    const cwd = "C:\\Projects\\RainClassroom-Exam-Downloader";
+    expect(resolveDownloadDir("", cwd)).toBe("C:\\Projects\\RainClassroom-Exam-Downloader\\downloads");
+    expect(resolveDownloadDir("   ", cwd)).toBe("C:\\Projects\\RainClassroom-Exam-Downloader\\downloads");
+  });
+
+  test("folder browser normalizes relative and absolute paths consistently", () => {
+    const cwd = "C:\\Projects\\RainClassroom-Exam-Downloader";
+    expect(normalizePath("downloads", cwd)).toBe("C:\\Projects\\RainClassroom-Exam-Downloader\\downloads");
+    expect(normalizePath("D:\\课件", cwd)).toBe("D:\\课件");
+  });
+
+  test("parentOf walks up until filesystem root", () => {
+    expect(parentOf("C:\\a\\b")).toBe("C:\\a");
+    expect(parentOf("C:\\")).toBe(null);
   });
 });
