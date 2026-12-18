@@ -189,6 +189,16 @@ function escapeHtml(value) {
   })[ch]);
 }
 
+// A picked card may sit far down the course list while the outline above it is
+// short and already scrolled out of view. Bring the outline (with its title)
+// back into view immediately, without waiting for chapter data to load.
+function revealChapterOutline() {
+  const outline = document.querySelector(".chapters-wrapper");
+  if (!outline) return;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  outline.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+}
+
 // Render Widescreen Course Card Grid
 function renderCourseGrid(courses) {
   coursesGrid.innerHTML = "";
@@ -248,6 +258,7 @@ function renderCourseGrid(courses) {
       currentSelectedCourseName = course.name;
       selectedCourseTitle.textContent = `章节大纲 - ${course.name}`;
       loadCourseChapters(classroomId, sign);
+      revealChapterOutline();
     });
 
     coursesGrid.appendChild(card);
