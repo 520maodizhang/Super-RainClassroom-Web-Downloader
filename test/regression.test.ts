@@ -1,7 +1,14 @@
 import { expect, test, describe } from "bun:test";
 import { currentTermCode, isActiveTerm } from "../src/backend/term";
 import { resolveDownloadDir } from "../src/backend/downloader";
-import { normalizePath, parentOf } from "../src/backend/fs-browser";
+import { normalizePath, parentOf, quickRoots } from "../src/backend/fs-browser";
+import {
+  DOWNLOADS_TOKEN,
+  expandDownloadDir,
+  systemDownloadDir,
+  systemFolders
+} from "../src/backend/paths";
+import { buildNativePickCommand, parsePickerOutput } from "../src/backend/native-picker";
 import {
   applyConfigUpdate,
   validateConfigUpdates,
@@ -210,10 +217,11 @@ describe("Download directory resolution (absolute path bug)", () => {
     expect(resolveDownloadDir("downloads", cwd)).toBe("C:\\Projects\\RainClassroom-Exam-Downloader\\downloads");
   });
 
-  test("empty / whitespace dir defaults to downloads", () => {
+  test("empty / whitespace dir defaults to the OS Downloads folder (portable)", () => {
     const cwd = "C:\\Projects\\RainClassroom-Exam-Downloader";
-    expect(resolveDownloadDir("", cwd)).toBe("C:\\Projects\\RainClassroom-Exam-Downloader\\downloads");
-    expect(resolveDownloadDir("   ", cwd)).toBe("C:\\Projects\\RainClassroom-Exam-Downloader\\downloads");
+    expect(resolveDownloadDir("", cwd)).toBe(systemDownloadDir());
+    expect(resolveDownloadDir("   ", cwd)).toBe(systemDownloadDir());
+    expect(resolveDownloadDir("", cwd)).not.toContain("RainClassroom-Exam-Downloader");
   });
 
   test("folder browser normalizes relative and absolute paths consistently", () => {
@@ -222,8 +230,68 @@ describe("Download directory resolution (absolute path bug)", () => {
     expect(normalizePath("D:\\课件", cwd)).toBe("D:\\课件");
   });
 
+  test("folder browser expands @downloads token to real Downloads folder", () => {
+    const cwd = "C:\\WorkBuddy\\session\\RainClassroom-Exam-Downloader";
+    expect(normalizePath("@downloads", cwd)).toBe(systemDownloadDir());
+    expect(normalizePath("@downloads", cwd)).not.toContain("RainClassroom-Exam-Downloader");
+  });
+
   test("parentOf walks up until filesystem root", () => {
     expect(parentOf("C:\\a\\b")).toBe("C:\\a");
     expect(parentOf("C:\\")).toBe(null);
+  });
+});
+
+describe("Portable download dir + project-independent folder shortcuts", () => {
+  test("@downloads token expands to the OS Downloads folder, not the project", () => {
+    const cwd = "C:\\WorkBuddy\\some-session\\RainClassroom-Exam-Downloader";
+    expect(DOWNLOADS_TOKEN).toBe("@downloads");
+    expect(expandDownloadDir("@downloads", cwd)).toBe(systemDownloadDir());
+    expect(expandDownloadDir("@downloads", cwd)).not.toContain("RainClassroom-Exam-Downloader");
+  });
+
+  test("systemDownloadDir is absolute and outside the project tree", () => {
+    const d = systemDownloadDir();
+    expect(d.length).toBeGreaterThan(0);
+    expect(d).not.toContain("RainClassroom-Exam-Downloader");
+  });
+
+  test("systemFolders contains universal locations", () => {
+    const names = systemFolders().map((f) => f.name);
+    expect(names).toContain("下载");
+    expect(names).toContain("用户主目录");
+  });
+
+  test("folder picker shortcuts never include a project directory", () => {
+    const roots = quickRoots("C:\\WorkBuddy\\session\\RainClassroom-Exam-Downloader");
+    expect(roots.some((r) => r.path.includes("RainClassroom-Exam-Downloader"))).toBe(false);
+    expect(roots.some((r) => r.name === "项目目录")).toBe(false);
+    expect(roots.length).toBeGreaterThan(0);
+  });
+});
+
+describe("OS-native folder picker command", () => {
+  test("Windows uses PowerShell with STA and a FolderBrowserDialog", () => {
+    const spec = buildNativePickCommand("win32");
+    expect(spec).not.toBeNull();
+    expect(spec!.cmd.toLowerCase()).toContain("powershell");
+    expect(spec!.args).toContain("-STA");
+    expect(spec!.args.join(" ")).toContain("FolderBrowserDialog");
+  });
+
+  test("macOS and Linux have native commands; unknown platforms do not", () => {
+    expect(buildNativePickCommand("darwin")!.cmd).toBe("osascript");
+    expect(buildNativePickCommand("linux")!.cmd).toBe("zenity");
+    expect(buildNativePickCommand("plan9")).toBeNull();
+  });
+
+  test("native picker output parses path, cancellation and error", () => {
+    expect(parsePickerOutput("C:\\Users\\mac\\Downloads\n", 0, "")).toEqual({
+      ok: true,
+      path: "C:\\Users\\mac\\Downloads"
+    });
+    expect(parsePickerOutput("__CANCELLED__", 0, "")).toEqual({ ok: false, cancelled: true });
+    expect(parsePickerOutput("", 1, "user cancelled").cancelled).toBe(true);
+    expect(parsePickerOutput("", 1, "boom").error).toContain("boom");
   });
 });

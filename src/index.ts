@@ -7,6 +7,7 @@ import { initHarIndex } from "./backend/har-parser";
 import { offlinePlugin } from "./backend/offline-routes";
 import { downloadPlugin } from "./backend/download-routes";
 import { readDirectory, quickRoots, normalizePath } from "./backend/fs-browser";
+import { buildNativePickCommand, parsePickerOutput } from "./backend/native-picker";
 
 // Initialize HAR mock entries
 await initHarIndex();
@@ -88,6 +89,27 @@ export const app = new Elysia()
   .get("/api/fs/list", async ({ query }: { query: { path?: string } }) => {
     const result = await readDirectory(query.path || "");
     return result;
+  })
+  // 3.6 OS-native folder dialog (real Windows/macOS/Linux picker).
+  .get("/api/fs/native-pick", async () => {
+    const spec = buildNativePickCommand();
+    if (!spec) {
+      return { ok: false, error: "当前操作系统不支持原生文件夹选择，请使用内置浏览" };
+    }
+    try {
+      const proc = Bun.spawn([spec.cmd, ...spec.args], {
+        stdout: "pipe",
+        stderr: "pipe"
+      });
+      const [stdout, stderr, exitCode] = await Promise.all([
+        new Response(proc.stdout).text(),
+        new Response(proc.stderr).text(),
+        proc.exited
+      ]);
+      return parsePickerOutput(stdout, exitCode, stderr);
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
   })
   // 4. WebSocket route proxying WeChat QR authentication
   .ws("/api/auth/ws", {

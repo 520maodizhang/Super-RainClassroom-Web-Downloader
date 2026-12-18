@@ -66,7 +66,7 @@ export async function loadConfig(): Promise<Config> {
       const defaultConfig: Config = {
         port: 3000,
         hue: 165,
-        downloadDir: "downloads",
+        downloadDir: "@downloads",
         concurrency: 5,
         offlineMode: false,
         showArchived: false,

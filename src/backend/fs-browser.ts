@@ -1,5 +1,6 @@
 import { promises as fs } from "fs";
 import { resolve, parse, sep } from "path";
+import { systemFolders, expandDownloadDir } from "./paths";
 
 export interface FsEntry {
   name: string;
@@ -15,7 +16,8 @@ export interface FsEntry {
 /** Resolve a path for browsing: empty -> cwd, relative -> cwd-relative, absolute -> as-is. */
 export function normalizePath(requestedPath: string, cwd: string = process.cwd()): string {
   const p = (requestedPath || "").trim();
-  return resolve(cwd, p || ".");
+  if (!p || p === "@downloads") return expandDownloadDir(p, cwd);
+  return resolve(cwd, p);
 }
 
 /** Parent directory, or null at filesystem root. */
@@ -44,18 +46,18 @@ function joinPath(dir: string, name: string): string {
   return dir.endsWith(sep) ? `${dir}${name}` : `${dir}${sep}${name}`;
 }
 
-/** Windows drive roots + home — used as quick-jump shortcuts in the picker. */
+/**
+ * Universal quick-jump shortcuts for the picker: OS Downloads/Desktop/Documents/
+ * Home plus available drive roots. Deliberately NOT project-specific — the tool
+ * may be launched from anywhere, so the caller's cwd is meaningless to the user.
+ */
 export function quickRoots(cwd: string = process.cwd()): FsEntry[] {
-  const roots: FsEntry[] = [];
+  const roots: FsEntry[] = systemFolders().map((f) => ({ ...f, isDir: true }));
   if (process.platform === "win32") {
     for (const letter of "CDEFGHIJKLMNOPQRSTUVWXYZ") {
       const drive = `${letter}:\\`;
-      // Only include drives that exist (best-effort, sync check via cwd access is not possible here)
       roots.push({ name: drive, path: drive, isDir: true });
     }
   }
-  const home = process.env.USERPROFILE || process.env.HOME || "";
-  if (home) roots.unshift({ name: "用户主目录", path: home, isDir: true });
-  roots.unshift({ name: "项目目录", path: cwd, isDir: true });
   return roots;
 }

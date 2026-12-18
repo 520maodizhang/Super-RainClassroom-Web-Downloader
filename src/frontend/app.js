@@ -23,6 +23,7 @@ let socket = null;
 let currentOfflineMode = false;
 let currentSelectedCourseName = "";
 let currentSiteUrl = "";
+let allCourses = []; // full course list; search filters a copy for rendering
 
 function getSiteLabel(url) {
   const labels = {
@@ -181,7 +182,10 @@ document.getElementById("login-site-preset").addEventListener("change", async (e
 function renderCourseGrid(courses) {
   coursesGrid.innerHTML = "";
   if (courses.length === 0) {
-    coursesGrid.innerHTML = '<div class="placeholder-text">暂无课程数据，请检查设置</div>';
+    const searching = document.getElementById("course-search").value.trim();
+    coursesGrid.innerHTML = searching
+      ? `<div class="no-result">没有找到匹配「${searching.replace(/</g, "&lt;")}」的课程，试试其他关键词</div>`
+      : '<div class="placeholder-text">暂无课程数据，请检查设置</div>';
     return;
   }
 
@@ -234,6 +238,23 @@ function renderCourseGrid(courses) {
   });
 }
 
+// Filter the cached course list by name / term / teacher / sign.
+function applyCourseSearch() {
+  const q = document.getElementById("course-search").value.trim().toLowerCase();
+  const filtered = !q
+    ? allCourses
+    : allCourses.filter((c) => {
+        const haystack = [c.name, c.term, c.teacher, c.courseSign, c.id]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return haystack.includes(q);
+      });
+  const countEl = document.getElementById("course-search-count");
+  countEl.textContent = q ? `找到 ${filtered.length} / ${allCourses.length} 门课程` : `共 ${allCourses.length} 门课程`;
+  renderCourseGrid(filtered);
+}
+
 // Populate Courses List
 async function loadCourses() {
   console.log("[App] Starting to load courses...");
@@ -246,7 +267,8 @@ async function loadCourses() {
     
     const courses = await res.json();
     console.log(`[App] Successfully fetched ${courses.length} courses:`, courses);
-    renderCourseGrid(courses);
+    allCourses = Array.isArray(courses) ? courses : [];
+    applyCourseSearch();
   } catch (err) {
     console.error("[App] Error loading courses list:", err);
     coursesGrid.innerHTML = `<div class="placeholder-text" style="color: var(--error);">加载课程列表失败: ${err.message || err}</div>`;
@@ -802,6 +824,42 @@ document.getElementById("btn-folder-here").addEventListener("click", () => {
 });
 document.getElementById("btn-folder-cancel").addEventListener("click", () => {
   folderModal.classList.add("hidden");
+});
+
+// ---------- Course search ----------
+const courseSearchInput = document.getElementById("course-search");
+courseSearchInput.addEventListener("input", applyCourseSearch);
+document.getElementById("course-search-clear").addEventListener("click", () => {
+  courseSearchInput.value = "";
+  applyCourseSearch();
+  courseSearchInput.focus();
+});
+
+// ---------- OS-native folder dialog ----------
+document.getElementById("btn-native-pick").addEventListener("click", async () => {
+  const btn = document.getElementById("btn-native-pick");
+  const original = btn.textContent;
+  btn.textContent = "请选择...";
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/fs/native-pick");
+    const data = await res.json();
+    if (data.ok && data.path) {
+      document.getElementById("setting-download-dir").value = data.path;
+      btn.textContent = "✓ 已选择";
+    } else if (data.cancelled) {
+      btn.textContent = "已取消";
+    } else {
+      btn.textContent = "选择失败";
+      alert(`无法打开系统文件夹窗口：${data.error || "未知原因"}\n可改用「浏览」逐级选择。`);
+    }
+  } catch (err) {
+    btn.textContent = "选择失败";
+    alert(`调用系统文件夹窗口失败：${err.message || err}\n可改用「浏览」逐级选择。`);
+  } finally {
+    btn.disabled = false;
+    setTimeout(() => (btn.textContent = original), 1800);
+  }
 });
 
 // Start application

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=1.0.1">
+  <link rel="stylesheet" href="/style.css?v=1.0.4">
 </head>
 <body>
   <!-- Dynamic background glow elements matching Firefly styling -->
@@ -120,6 +120,11 @@
             <div class="console-left">
               <div class="section-title">
                 <h3 style="margin-bottom: 0.5rem; font-size: 1rem; font-weight: 600;">我听的课</h3>
+                <div class="course-search-wrap">
+                  <input type="text" id="course-search" class="input-control" placeholder="🔍 搜索课程名称 / 学期 / 教师" autocomplete="off">
+                  <button type="button" id="course-search-clear" class="btn btn-sm btn-outline" title="清除搜索">✕</button>
+                </div>
+                <div id="course-search-count" style="font-size:0.75rem; color:var(--text-sub); margin:0.35rem 0;"></div>
               </div>
               <div id="courses-grid" class="courses-grid">
                 <div class="placeholder-text">正在读取课程列表...</div>
@@ -145,10 +150,11 @@
             <div class="settings-group">
               <label for="setting-download-dir">下载输出目录：</label>
               <div style="display: flex; gap: 0.5rem; align-items: stretch;">
-                <input type="text" id="setting-download-dir" class="input-control" placeholder="downloads" style="flex: 1;">
-                <button type="button" id="btn-pick-folder" class="btn btn-outline" style="white-space: nowrap;">📁 选择文件夹</button>
+                <input type="text" id="setting-download-dir" class="input-control" placeholder="@downloads（系统下载文件夹）" style="flex: 1;">
+                <button type="button" id="btn-native-pick" class="btn btn-outline" style="white-space: nowrap;" title="弹出系统自带的文件夹选择窗口">🖥️ 系统选择</button>
+                <button type="button" id="btn-pick-folder" class="btn btn-outline" style="white-space: nowrap;">📁 浏览</button>
               </div>
-              <span style="font-size: 0.75rem; color: var(--text-sub);">填绝对路径（如 D:\课件）会直接存到那里；留空则存到项目内的 downloads 文件夹。</span>
+              <span style="font-size: 0.75rem; color: var(--text-sub);">默认 @downloads = 系统「下载」文件夹（换电脑也对）。可填绝对路径，或用「系统选择」弹原生窗口、「浏览」逐级挑目录。</span>
             </div>
 
             <div class="settings-group">
@@ -269,6 +275,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=1.0.3"></script>
+  <script src="/app.js?v=1.0.4"></script>
 </body>
 </html>

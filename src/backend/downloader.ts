@@ -1,6 +1,7 @@
 import { promises as fs } from "fs";
 import { join, resolve } from "path";
 import { loadConfig, updateConfig } from "./config";
+import { expandDownloadDir } from "./paths";
 import { getMockResponse } from "./har-parser";
 import { PDFDocument } from "pdf-lib";
 import pptxgen from "pptxgenjs";
@@ -16,13 +17,13 @@ export function cleanFilename(name: string): string {
 }
 
 /**
- * Resolve the configured download directory against the project root.
- * Absolute paths (e.g. D:\课件) are used as-is; relative paths stay relative to cwd.
+ * Resolve the configured download directory to an absolute path.
+ * Empty / "@downloads" -> OS Downloads folder (portable across machines);
+ * absolute paths used as-is; other strings stay relative to cwd (legacy).
  * Exported for unit testing.
  */
 export function resolveDownloadDir(downloadDir: string, cwd: string = process.cwd()): string {
-  const dir = (downloadDir || "").trim() || "downloads";
-  return resolve(cwd, dir);
+  return expandDownloadDir(downloadDir, cwd);
 }
 
 // WebSocket progress clients Set

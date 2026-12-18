@@ -1006,3 +1006,25 @@ select.select-control {
   color-scheme: dark;
 }
 
+/* Course search */
+.course-search-wrap {
+  display: flex;
+  gap: 0.4rem;
+  align-items: stretch;
+  margin-top: 0.5rem;
+}
+.course-search-wrap .input-control {
+  flex: 1;
+  min-width: 0;
+}
+.course-search-wrap .btn {
+  flex: 0 0 auto;
+}
+.no-result {
+  grid-column: 1 / -1;
+  padding: 1.5rem;
+  text-align: center;
+  color: var(--text-sub);
+  font-size: 0.85rem;
+}
+
