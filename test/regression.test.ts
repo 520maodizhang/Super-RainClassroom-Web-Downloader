@@ -139,6 +139,20 @@ describe("Config update merge — site change clears stale session", () => {
     expect(siteChanged).toBe(true);
   });
 
+  test("auto-overwriting examUrl (exam_host) must NOT clear the login session", () => {
+    // downloader.refreshXuetangxAuth writes back the exam_host returned by the
+    // server. This is a programmatic correction, not a user site switch — wiping
+    // cookies here would break exam/homework downloads mid-flow.
+    const current = baseConfig();
+    const { config, siteChanged } = applyConfigUpdate(current, {
+      examUrl: "https://changjiang-exam.yuketang.cn"
+    });
+    expect(siteChanged).toBe(false);
+    expect(config.cookies.sessionid).toBe("old-session");
+    expect(config.cookies.csrftoken).toBe("old-token");
+    expect(config.examUrl).toBe("https://changjiang-exam.yuketang.cn");
+  });
+
   test("setting the same site values does NOT clear the session", () => {
     const current = baseConfig();
     const { config, siteChanged } = applyConfigUpdate(current, {

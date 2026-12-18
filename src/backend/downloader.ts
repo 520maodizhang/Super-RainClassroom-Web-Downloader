@@ -250,6 +250,7 @@ async function findActivityInLogs(
   leafTitle: string,
   targetTypes: number[]
 ): Promise<any | null> {
+  const config = await loadConfig();
   let page = 0;
   const offset = 100;
   let lastFirstId: any = null;

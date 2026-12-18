@@ -162,8 +162,14 @@ export function validateConfigUpdates(updates: Partial<Config>, current: Config)
   }
 }
 
-/** Site-defining fields; changing any of them invalidates the old login session. */
-const SITE_FIELDS: Array<keyof Config> = ["yuketangUrl", "yuketangWsUrl", "examUrl"];
+/**
+ * Fields that define the login-bearing main site. Changing them invalidates the
+ * session cookie (the user switched platforms). examUrl is deliberately excluded:
+ * it is auto-overwritten by the exam_host returned from gen_token at download
+ * time — that is a programmatic correction, not a site switch, and must NOT
+ * wipe the freshly obtained login state.
+ */
+const SITE_FIELDS: Array<keyof Config> = ["yuketangUrl", "yuketangWsUrl"];
 
 /**
  * Pure merge of a config update against the current config.

@@ -22,6 +22,10 @@
 - 前端设置页与登录首页的站点状态双向同步。
 - 解析相对 URL 时以当前配置站点为 base，不再写死主站域名。
 
+### 修复（提交后发现并追加）
+- 修复 `findActivityInLogs` 中 `config is not defined`：此前下载课件/考试时解析日志会抛异常，导致「Lesson has no slides」。这是多站点改造时遗漏的局部变量。
+- 修正站点变更自动清登录态的作用域：`examUrl` 由 `gen_token` 返回的 `exam_host` 自动覆盖，属于程序修正而非用户切换站点；此前会误清 session，导致考试/作业下载中途掉登录态。现在仅 `yuketangUrl` / `yuketangWsUrl` 变更才清登录态。
+
 ### 测试
-- 新增 18 项回归测试，覆盖学期推算、URL/并发/端口校验、站点切换清登录态、登录态保留等场景。
-- `bun test`：23 通过 / 7 跳过（均为缺少 gitignored 的 HAR 样本）/ 0 失败。
+- 新增 19 项回归测试，覆盖学期推算、URL/并发/端口校验、站点切换清登录态、exam_host 覆盖不清登录态、登录态保留等场景。
+- `bun test`：24 通过 / 7 跳过（均为缺少 gitignored 的 HAR 样本）/ 0 失败。
