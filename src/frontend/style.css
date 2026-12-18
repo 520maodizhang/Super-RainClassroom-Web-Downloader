@@ -1018,6 +1018,12 @@ select.select-control {
 }
 
 /* Course search */
+.course-search-label {
+  margin-top: 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-sub);
+}
 .course-search-wrap {
   display: flex;
   gap: 0.4rem;
@@ -1029,8 +1035,14 @@ select.select-control {
   flex: 1;
   min-width: 0;
 }
+/* Clear button must not inherit .btn-outline's width:100%, which previously
+   stretched it to the whole wrap and squeezed the actual input down to ~29px. */
 .course-search-wrap .btn {
-  flex: 0 0 auto;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 2.4rem;
+  padding: 0.4rem 0.6rem;
+  margin-left: 0;
 }
 .no-result {
   grid-column: 1 / -1;
