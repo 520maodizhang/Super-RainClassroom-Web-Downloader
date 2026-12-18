@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=1.0.4">
+  <link rel="stylesheet" href="/style.css?v=1.0.5">
 </head>
 <body>
   <!-- Dynamic background glow elements matching Firefly styling -->
@@ -154,7 +154,7 @@
                 <button type="button" id="btn-native-pick" class="btn btn-outline" style="white-space: nowrap;" title="弹出系统自带的文件夹选择窗口">🖥️ 系统选择</button>
                 <button type="button" id="btn-pick-folder" class="btn btn-outline" style="white-space: nowrap;">📁 浏览</button>
               </div>
-              <span style="font-size: 0.75rem; color: var(--text-sub);">默认 @downloads = 系统「下载」文件夹（换电脑也对）。可填绝对路径，或用「系统选择」弹原生窗口、「浏览」逐级挑目录。</span>
+              <span id="download-dir-status" style="font-size: 0.75rem; color: var(--text-sub);">默认 @downloads = 系统「下载」文件夹（换电脑也对）。选好文件夹会自动保存，直接下载即可。</span>
             </div>
 
             <div class="settings-group">
@@ -275,6 +275,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=1.0.4"></script>
+  <script src="/app.js?v=1.0.5"></script>
 </body>
 </html>

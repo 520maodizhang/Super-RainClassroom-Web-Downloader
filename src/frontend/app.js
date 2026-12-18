@@ -782,13 +782,39 @@ async function loadFolderList(path) {
       row.onmouseleave = () => (row.style.background = "transparent");
       row.onclick = () => loadFolderList(entry.path);
       row.ondblclick = () => {
-        document.getElementById("setting-download-dir").value = entry.path;
         folderModal.classList.add("hidden");
+        applyDownloadDir(entry.path);
       };
       folderListEl.appendChild(row);
     });
   } catch (err) {
     folderPathEl.textContent = `读取失败：${err.message}`;
+  }
+}
+
+// Persist a chosen folder to the backend immediately so the very next download
+// uses it — no separate "save settings" click required.
+async function applyDownloadDir(path) {
+  const input = document.getElementById("setting-download-dir");
+  const status = document.getElementById("download-dir-status");
+  input.value = path;
+  if (status) status.textContent = `正在保存下载目录：${path} ...`;
+  try {
+    const res = await fetch("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ downloadDir: path })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (status) {
+      status.textContent = `✓ 已保存，课件将下载到：${path}`;
+      status.style.color = "var(--primary)";
+    }
+  } catch (err) {
+    if (status) {
+      status.textContent = `✗ 保存失败（${err.message || err}），请点下方「保存自定义设置」重试`;
+      status.style.color = "var(--error)";
+    }
   }
 }
 
@@ -819,8 +845,8 @@ document.getElementById("btn-folder-up").addEventListener("click", async () => {
   if (data.parent) await loadFolderList(data.parent);
 });
 document.getElementById("btn-folder-here").addEventListener("click", () => {
-  document.getElementById("setting-download-dir").value = folderCurrentPath;
   folderModal.classList.add("hidden");
+  applyDownloadDir(folderCurrentPath);
 });
 document.getElementById("btn-folder-cancel").addEventListener("click", () => {
   folderModal.classList.add("hidden");
@@ -845,7 +871,7 @@ document.getElementById("btn-native-pick").addEventListener("click", async () =>
     const res = await fetch("/api/fs/native-pick");
     const data = await res.json();
     if (data.ok && data.path) {
-      document.getElementById("setting-download-dir").value = data.path;
+      await applyDownloadDir(data.path);
       btn.textContent = "✓ 已选择";
     } else if (data.cancelled) {
       btn.textContent = "已取消";

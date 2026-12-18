@@ -888,6 +888,17 @@ input:checked + .slider:before {
 .modal-actions {
   display: flex;
   justify-content: center;
+  gap: 0.6rem;
+}
+
+/* Folder-picker footer: three buttons share width equally and never wrap text
+   into a narrow vertical strip (the middle button used to collapse). */
+.modal-actions .btn {
+  width: auto !important;
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  padding: 0.7rem 0.5rem;
 }
 
 /* Widescreen Dashboard Layout Grid */
@@ -1012,6 +1023,7 @@ select.select-control {
   gap: 0.4rem;
   align-items: stretch;
   margin-top: 0.5rem;
+  max-width: 420px;
 }
 .course-search-wrap .input-control {
   flex: 1;
