@@ -22,6 +22,40 @@ const selectedCourseTitle = document.getElementById("selected-course-title");
 let socket = null;
 let currentOfflineMode = false;
 let currentSelectedCourseName = "";
+let currentSiteUrl = "";
+
+function getSiteLabel(url) {
+  const labels = {
+    "https://changjiang.yuketang.cn": "长江雨课堂",
+    "https://www.yuketang.cn": "雨课堂主站",
+    "https://huanghe.yuketang.cn": "黄河雨课堂",
+    "https://hetang.yuketang.cn": "荷塘雨课堂"
+  };
+  return labels[url] || url;
+}
+
+const sitePresetMap = {
+  changjiang: {
+    yuketangUrl: "https://changjiang.yuketang.cn",
+    yuketangWsUrl: "wss://changjiang.yuketang.cn/wsapp/",
+    examUrl: "https://changjiang-exam.yuketang.cn"
+  },
+  main: {
+    yuketangUrl: "https://www.yuketang.cn",
+    yuketangWsUrl: "wss://www.yuketang.cn/wsapp/",
+    examUrl: "https://examination.xuetangx.com"
+  },
+  huanghe: {
+    yuketangUrl: "https://huanghe.yuketang.cn",
+    yuketangWsUrl: "wss://huanghe.yuketang.cn/wsapp/",
+    examUrl: "https://huanghe-exam.yuketang.cn"
+  },
+  hetang: {
+    yuketangUrl: "https://hetang.yuketang.cn",
+    yuketangWsUrl: "wss://hetang.yuketang.cn/wsapp/",
+    examUrl: "https://hetang-exam.yuketang.cn"
+  }
+};
 
 // Initialize Theme
 function initTheme() {
@@ -81,7 +115,7 @@ function connectAuthWebSocket() {
         qrSpinner.classList.add("hidden");
         qrImage.src = data.image;
         qrImage.classList.remove("hidden");
-        updateStatus("scanning", "微信二维码加载成功，请扫码登录");
+        updateStatus("scanning", `微信二维码加载成功（${getSiteLabel(currentSiteUrl)}），请扫码登录`);
       } else if (data.type === "success") {
         updateStatus("success", "扫码登录成功！");
         socket.close();
@@ -113,6 +147,36 @@ function connectAuthWebSocket() {
   };
 }
 
+// Login-page site selector: switch site before scanning the QR code
+document.getElementById("login-site-preset").addEventListener("change", async (e) => {
+  const preset = sitePresetMap[e.target.value];
+  if (!preset) return;
+  try {
+    qrImage.src = "";
+    qrImage.classList.add("hidden");
+    qrSpinner.classList.remove("hidden");
+    updateStatus("pending", `正在切换到${getSiteLabel(preset.yuketangUrl)}...`);
+    const res = await fetch("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...preset,
+        cookies: { sessionid: "", csrftoken: "" }
+      })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    currentSiteUrl = preset.yuketangUrl;
+    document.getElementById("setting-site-preset").value = e.target.value;
+    document.getElementById("setting-yuketang-url").value = preset.yuketangUrl;
+    document.getElementById("setting-ws-url").value = preset.yuketangWsUrl;
+    document.getElementById("setting-exam-url").value = preset.examUrl;
+    connectAuthWebSocket();
+  } catch (err) {
+    console.error("[App] Failed to switch site:", err);
+    updateStatus("error", "切换站点失败");
+  }
+});
+
 // Render Widescreen Course Card Grid
 function renderCourseGrid(courses) {
   coursesGrid.innerHTML = "";
@@ -137,8 +201,7 @@ function renderCourseGrid(courses) {
     card.setAttribute("data-sign", course.courseSign);
 
     const grad = gradients[index % gradients.length];
-    const isSpring2026 = course.term === "202502";
-    const termLabel = isSpring2026 ? "2026春-23-1-2计科" : course.term;
+    const termLabel = course.term === "latest" ? "最新学期" : (course.term || "未知学期");
 
     card.innerHTML = `
       <div class="course-card-header" style="background: ${grad};">
@@ -349,6 +412,25 @@ async function checkSession() {
       const pptEl = document.getElementById("setting-auto-convert-ppt");
       if (pptEl) pptEl.checked = !!config.autoConvertPpt;
 
+      // Populate Yuketang site settings
+      const siteUrl = config.yuketangUrl || "https://changjiang.yuketang.cn";
+      currentSiteUrl = siteUrl;
+      document.getElementById("setting-yuketang-url").value = siteUrl;
+      document.getElementById("setting-ws-url").value = config.yuketangWsUrl || "wss://changjiang.yuketang.cn/wsapp/";
+      document.getElementById("setting-exam-url").value = config.examUrl || "https://changjiang-exam.yuketang.cn";
+      const sitePresets = {
+        "https://changjiang.yuketang.cn": "changjiang",
+        "https://www.yuketang.cn": "main",
+        "https://huanghe.yuketang.cn": "huanghe",
+        "https://hetang.yuketang.cn": "hetang"
+      };
+      const presetKey = sitePresets[siteUrl] || "custom";
+      document.getElementById("setting-site-preset").value = presetKey;
+      document.getElementById("login-site-preset").value = presetKey;
+      const siteLabel = getSiteLabel(siteUrl);
+      document.getElementById("current-site-label").textContent = siteLabel;
+      document.getElementById("dashboard-site-label").textContent = `当前站点：${siteLabel}`;
+
       // Populate xuetangx cookies if stored
       const storedCookies = [];
       const c = config.cookies || {};
@@ -441,7 +523,14 @@ tabSettings.addEventListener("click", () => {
   consoleTabContent.classList.add("hidden");
 });
 
-
+// Site preset handler
+document.getElementById("setting-site-preset").addEventListener("change", (e) => {
+  const preset = sitePresetMap[e.target.value];
+  if (!preset) return;
+  document.getElementById("setting-yuketang-url").value = preset.yuketangUrl;
+  document.getElementById("setting-ws-url").value = preset.yuketangWsUrl;
+  document.getElementById("setting-exam-url").value = preset.examUrl;
+});
 
 // Save settings button handler
 const btnSaveSettings = document.getElementById("btn-save-settings");
@@ -476,6 +565,13 @@ btnSaveSettings.addEventListener("click", async () => {
     }
   }
 
+  const newSiteUrl = document.getElementById("setting-yuketang-url").value.trim();
+  if (newSiteUrl && newSiteUrl !== currentSiteUrl) {
+    // Switching site invalidates the old session; force a fresh QR login.
+    xuetangxCookies.sessionid = "";
+    xuetangxCookies.csrftoken = "";
+  }
+
   try {
     btnSaveSettings.textContent = "正在保存...";
     btnSaveSettings.disabled = true;
@@ -489,6 +585,9 @@ btnSaveSettings.addEventListener("click", async () => {
         showArchived,
         autoConvertPdf,
         autoConvertPpt,
+        yuketangUrl: document.getElementById("setting-yuketang-url").value.trim(),
+        yuketangWsUrl: document.getElementById("setting-ws-url").value.trim(),
+        examUrl: document.getElementById("setting-exam-url").value.trim(),
         cookies: xuetangxCookies
       })
     });

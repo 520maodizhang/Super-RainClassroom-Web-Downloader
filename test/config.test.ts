@@ -3,7 +3,7 @@ import { promises as fs } from "fs";
 import { join } from "path";
 import { loadConfig, saveConfig, updateConfig, resetConfigCache, Config } from "../src/backend/config";
 
-const TEST_CONFIG_DIR = join(process.cwd(), "config");
+const TEST_CONFIG_DIR = process.env.RAIN_CONFIG_DIR || join(process.cwd(), "config");
 const TEST_CONFIG_PATH = join(TEST_CONFIG_DIR, "default.json");
 
 describe("Configuration Manager Tests", () => {

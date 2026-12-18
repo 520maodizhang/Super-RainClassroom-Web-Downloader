@@ -1,0 +1,183 @@
+import { expect, test, describe } from "bun:test";
+import { currentTermCode, isActiveTerm } from "../src/backend/term";
+import {
+  applyConfigUpdate,
+  validateConfigUpdates,
+  type Config
+} from "../src/backend/config";
+
+/** A minimal, fully-populated config used as an immutable fixture. */
+function baseConfig(overrides: Partial<Config> = {}): Config {
+  return {
+    port: 3000,
+    hue: 165,
+    downloadDir: "downloads",
+    concurrency: 5,
+    offlineMode: false,
+    showArchived: false,
+    autoConvertPdf: false,
+    autoConvertPpt: false,
+    yuketangUrl: "https://changjiang.yuketang.cn",
+    yuketangWsUrl: "wss://changjiang.yuketang.cn/wsapp/",
+    examUrl: "https://changjiang-exam.yuketang.cn",
+    cookies: {
+      sessionid: "old-session",
+      csrftoken: "old-token",
+      xtbz: "ykt",
+      university_id: "123",
+      platform_id: "3"
+    },
+    ...overrides
+  };
+}
+
+describe("Term code helpers (shared by online + offline course filters)", () => {
+  test("currentTermCode maps September+ to the fall term of the same year", () => {
+    expect(currentTermCode(new Date(2026, 11, 18))).toBe("202601");
+    expect(currentTermCode(new Date(2025, 8, 1))).toBe("202501");
+  });
+
+  // Encoding convention (pre-existing): spring uses the prior calendar year + "02",
+  // e.g. spring 2026 -> 202502. The fall branch (current date -> YYYY01) was verified
+  // live against the Changjiang site (2026-12 -> 202601). The spring branch has no
+  // live sample yet, so these tests pin the current convention rather than redefine it.
+  test("currentTermCode maps January-June to the spring term of the prior year", () => {
+    expect(currentTermCode(new Date(2026, 2, 10))).toBe("202502");
+    expect(currentTermCode(new Date(2024, 5, 30))).toBe("202302");
+  });
+
+  test("currentTermCode maps July-August to the upcoming fall term", () => {
+    expect(currentTermCode(new Date(2026, 6, 15))).toBe("202601");
+  });
+
+  test("isActiveTerm keeps 'latest' and the active term, drops archived terms", () => {
+    const now = new Date(2026, 11, 18); // active term = 202601
+    expect(isActiveTerm("latest", false, now)).toBe(true);
+    expect(isActiveTerm("202601", false, now)).toBe(true);
+    expect(isActiveTerm("202502", false, now)).toBe(false);
+    expect(isActiveTerm("202402", false, now)).toBe(false);
+  });
+
+  test("isActiveTerm keeps everything when showArchived is true", () => {
+    const now = new Date(2026, 11, 18);
+    expect(isActiveTerm("202402", true, now)).toBe(true);
+    expect(isActiveTerm("anything", true, now)).toBe(true);
+  });
+
+  test("isActiveTerm handles empty/undefined-like terms safely", () => {
+    const now = new Date(2026, 11, 18);
+    expect(isActiveTerm("", false, now)).toBe(false);
+    expect(isActiveTerm("", true, now)).toBe(true);
+  });
+});
+
+describe("Config update validation", () => {
+  test("accepts valid HTTP/HTTPS/WS/WSS URLs and a valid concurrency", () => {
+    const current = baseConfig();
+    expect(() =>
+      validateConfigUpdates(
+        {
+          yuketangUrl: "https://www.yuketang.cn",
+          yuketangWsUrl: "wss://www.yuketang.cn/wsapp/",
+          examUrl: "https://examination.xuetangx.com",
+          concurrency: 3
+        },
+        current
+      )
+    ).not.toThrow();
+  });
+
+  test("rejects a malformed site URL", () => {
+    expect(() =>
+      validateConfigUpdates({ yuketangUrl: "not-a-url" }, baseConfig())
+    ).toThrow(/站点地址/);
+  });
+
+  test("rejects a wrong scheme on the WebSocket URL", () => {
+    expect(() =>
+      validateConfigUpdates({ yuketangWsUrl: "https://wrong.example/ws" }, baseConfig())
+    ).toThrow(/WebSocket/);
+  });
+
+  test("rejects an empty exam URL", () => {
+    expect(() =>
+      validateConfigUpdates({ examUrl: "   " }, baseConfig())
+    ).toThrow(/考试站/);
+  });
+
+  test("rejects out-of-range concurrency values", () => {
+    expect(() => validateConfigUpdates({ concurrency: 0 }, baseConfig())).toThrow(/并发/);
+    expect(() => validateConfigUpdates({ concurrency: 11 }, baseConfig())).toThrow(/并发/);
+    expect(() => validateConfigUpdates({ concurrency: 2.5 }, baseConfig())).toThrow(/并发/);
+  });
+
+  test("rejects an out-of-range port", () => {
+    expect(() => validateConfigUpdates({ port: 70000 }, baseConfig())).toThrow(/端口/);
+  });
+});
+
+describe("Config update merge — site change clears stale session", () => {
+  test("changing the main site URL clears sessionid/csrftoken/x_access_token", () => {
+    const current = baseConfig();
+    const { config, siteChanged } = applyConfigUpdate(current, {
+      yuketangUrl: "https://www.yuketang.cn"
+    });
+    expect(siteChanged).toBe(true);
+    expect(config.yuketangUrl).toBe("https://www.yuketang.cn");
+    expect(config.cookies.sessionid).toBe("");
+    expect(config.cookies.csrftoken).toBe("");
+    expect(config.cookies.x_access_token).toBe("");
+    // Non-session fields must survive.
+    expect(config.cookies.xtbz).toBe("ykt");
+    expect(config.cookies.university_id).toBe("123");
+  });
+
+  test("changing only the WebSocket URL also counts as a site change", () => {
+    const { siteChanged } = applyConfigUpdate(baseConfig(), {
+      yuketangWsUrl: "wss://www.yuketang.cn/wsapp/"
+    });
+    expect(siteChanged).toBe(true);
+  });
+
+  test("setting the same site values does NOT clear the session", () => {
+    const current = baseConfig();
+    const { config, siteChanged } = applyConfigUpdate(current, {
+      yuketangUrl: current.yuketangUrl,
+      yuketangWsUrl: current.yuketangWsUrl,
+      examUrl: current.examUrl
+    });
+    expect(siteChanged).toBe(false);
+    expect(config.cookies.sessionid).toBe("old-session");
+  });
+
+  test("login flow (cookies only) preserves the freshly-written sessionid", () => {
+    const { config, siteChanged } = applyConfigUpdate(baseConfig(), {
+      cookies: { ...baseConfig().cookies, sessionid: "fresh-login-session", csrftoken: "new-token" }
+    });
+    expect(siteChanged).toBe(false);
+    expect(config.cookies.sessionid).toBe("fresh-login-session");
+    expect(config.cookies.csrftoken).toBe("new-token");
+  });
+
+  test("non-site settings keep the session intact", () => {
+    const { config, siteChanged } = applyConfigUpdate(baseConfig(), {
+      concurrency: 8,
+      showArchived: true,
+      autoConvertPdf: true
+    });
+    expect(siteChanged).toBe(false);
+    expect(config.concurrency).toBe(8);
+    expect(config.showArchived).toBe(true);
+    expect(config.cookies.sessionid).toBe("old-session");
+  });
+
+  test("explicit empty cookies on site switch stay empty (no double-login)", () => {
+    const current = baseConfig();
+    const { config } = applyConfigUpdate(current, {
+      yuketangUrl: "https://huanghe.yuketang.cn",
+      cookies: { ...current.cookies, sessionid: "", csrftoken: "" }
+    });
+    expect(config.cookies.sessionid).toBe("");
+    expect(config.cookies.csrftoken).toBe("");
+  });
+});

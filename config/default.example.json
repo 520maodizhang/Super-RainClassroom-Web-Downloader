@@ -7,8 +7,9 @@
   "showArchived": false,
   "autoConvertPdf": false,
   "autoConvertPpt": false,
-  "yuketangUrl": "https://www.yuketang.cn",
-  "yuketangWsUrl": "wss://www.yuketang.cn/wsapp/",
+  "yuketangUrl": "https://changjiang.yuketang.cn",
+  "yuketangWsUrl": "wss://changjiang.yuketang.cn/wsapp/",
+  "examUrl": "https://changjiang-exam.yuketang.cn",
   "cookies": {
     "sessionid": "",
     "csrftoken": "",

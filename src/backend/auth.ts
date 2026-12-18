@@ -1,4 +1,4 @@
-import { updateConfig } from "./config";
+import { getConfigSync, updateConfig } from "./config";
 
 /**
  * Interface representing the JSON message sent back to the frontend client
@@ -11,6 +11,42 @@ export interface AuthSocketMessage {
 }
 
 /**
+ * POST the WeChat login credentials to the configured site.
+ * Retries transient network failures (ECONNRESET etc.), which are common on
+ * the Changjiang endpoint.
+ */
+async function postWebLogin(userId: string, auth: string): Promise<Response> {
+  const site = getConfigSync().yuketangUrl;
+  const body = JSON.stringify({ UserID: userId, Auth: auth });
+  let lastError: any;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(`${site}/pc/web_login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+          "Origin": site,
+          "Referer": `${site}/`
+        },
+        body
+      });
+      if (!res.ok) {
+        throw new Error(`web_login HTTP ${res.status}`);
+      }
+      return res;
+    } catch (err: any) {
+      lastError = err;
+      console.warn(`[Auth] web_login attempt ${attempt + 1} failed:`, err.message || err);
+      if (attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 600 * (attempt + 1)));
+      }
+    }
+  }
+  throw lastError;
+}
+
+/**
  * Handles the WebSocket login proxy logic.
  * Connects to Rain Classroom WSS, fetches qr tickets, and processes login success.
  */
@@ -19,6 +55,7 @@ export function handleAuthWebSocket(ws: any) {
 
   let targetWs: WebSocket | null = null;
   let isClosed = false;
+  let loginHandled = false;
 
   // Cleanup helper
   const cleanup = () => {
@@ -35,8 +72,9 @@ export function handleAuthWebSocket(ws: any) {
   };
 
   try {
-    // 1. Establish connection to Rain Classroom WebSocket server
-    const targetUrl = "wss://www.yuketang.cn/wsapp/";
+    // 1. Establish connection to the configured Rain Classroom WebSocket server
+    const siteConfig = getConfigSync();
+    const targetUrl = siteConfig.yuketangWsUrl;
     console.log(`[Auth] Connecting to Rain Classroom WSS at: ${targetUrl}`);
     targetWs = new WebSocket(targetUrl);
 
@@ -84,6 +122,11 @@ export function handleAuthWebSocket(ws: any) {
             image: `data:image/png;base64,${base64Image}`
           }));
         } else if (payload.op === "loginsuccess") {
+          if (loginHandled) {
+            console.log("[Auth] Ignoring duplicate loginsuccess message");
+            return;
+          }
+          loginHandled = true;
           const userId = payload.UserID;
           const auth = payload.Auth;
           if (!userId || !auth) {
@@ -93,19 +136,8 @@ export function handleAuthWebSocket(ws: any) {
           }
           console.log(`[Auth] Scan success! UserID: ${userId}. Performing web login handshake...`);
           
-          // Perform web login POST request to get cookies
-          const loginRes = await fetch("https://www.yuketang.cn/pc/web_login", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-            },
-            body: JSON.stringify({ UserID: userId, Auth: auth })
-          });
-
-          if (!loginRes.ok) {
-            throw new Error(`Login handshake failed with status ${loginRes.status}`);
-          }
+          // Perform web login POST request to get cookies (with retries)
+          const loginRes = await postWebLogin(userId, auth);
 
           // Parse cookies from response headers
           const setCookies = loginRes.headers.getSetCookie();
@@ -148,7 +180,7 @@ export function handleAuthWebSocket(ws: any) {
         }
       } catch (err: any) {
         console.error("[Auth] Error processing message from Rain Classroom WS:", err);
-        ws.send(JSON.stringify({ type: "error", message: err.message || "Internal error during login handshake" }));
+        ws.send(JSON.stringify({ type: "error", message: `登录握手失败：${err.message || "未知错误"}。请点击二维码重试` }));
         cleanup();
       }
     };

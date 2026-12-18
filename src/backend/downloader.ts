@@ -68,7 +68,7 @@ async function fetchFromYuketang(urlStr: string): Promise<any> {
       "cookie": cookieHeader.join("; "),
       "x-csrftoken": cookies.csrftoken,
       "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-      "referer": "https://www.yuketang.cn/"
+      "referer": `${config.yuketangUrl}/`
     }
   });
 
@@ -97,7 +97,7 @@ async function refreshXuetangxAuth(classroomId: string, examId: string): Promise
   }
 
   // 1. POST to gen_token
-  const genTokenUrl = "https://www.yuketang.cn/v/exam/gen_token";
+  const genTokenUrl = `${config.yuketangUrl}/v/exam/gen_token`;
   const genTokenRes = await fetch(genTokenUrl, {
     method: "POST",
     headers: {
@@ -105,7 +105,7 @@ async function refreshXuetangxAuth(classroomId: string, examId: string): Promise
       "x-csrftoken": cookies.csrftoken || "",
       "content-type": "application/json",
       "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-      "referer": `https://www.yuketang.cn/v2/web/exam/${classroomId}/${examId}`
+      "referer": `${config.yuketangUrl}/v2/web/exam/${classroomId}/${examId}`
     },
     body: JSON.stringify({
       exam_id: Number(examId),
@@ -123,6 +123,12 @@ async function refreshXuetangxAuth(classroomId: string, examId: string): Promise
   }
 
   const { token, user_id, exam_host } = genTokenJson.data;
+
+  // Remember the exam host returned by this site (e.g. changjiang-exam.yuketang.cn)
+  if (exam_host && exam_host !== config.examUrl) {
+    await updateConfig({ examUrl: exam_host });
+    config.examUrl = exam_host;
+  }
 
   // 2. GET to login
   const nextUrl = `${exam_host}/result/${examId}?isFrom=2`;
@@ -200,7 +206,7 @@ async function fetchFromXuetangx(urlStr: string): Promise<any> {
       "cookie": cookieHeader,
       "x-csrftoken": cookies.csrftoken || "",
       "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-      "referer": "https://examination.xuetangx.com/",
+      "referer": `${config.examUrl}/`,
       "x-client": "web",
       "xtbz": "cloud"
     }
@@ -251,7 +257,7 @@ async function findActivityInLogs(
 
   while (page < maxPages) {
     try {
-      const logsUrl = `https://www.yuketang.cn/v2/api/web/logs/learn/${classroomId}?actype=-1&page=${page}&offset=${offset}&sort=-1`;
+      const logsUrl = `${config.yuketangUrl}/v2/api/web/logs/learn/${classroomId}?actype=-1&page=${page}&offset=${offset}&sort=-1`;
       const logsData = await fetchFromYuketang(logsUrl);
       const activities = logsData.data?.activities || [];
       if (activities.length === 0) {
@@ -350,7 +356,7 @@ export async function downloadLesson(
       }
 
       try {
-        const coverUrl = `https://examination.xuetangx.com/exam_room/cover?exam_id=${resolvedLessonId}`;
+        const coverUrl = `${config.examUrl}/exam_room/cover?exam_id=${resolvedLessonId}`;
         coverData = await fetchFromXuetangx(coverUrl);
       } catch (err) {
         console.warn(`[Downloader] Failed to fetch exam cover data:`, err);
@@ -360,14 +366,14 @@ export async function downloadLesson(
       let resultsData: any = null;
 
       try {
-        const paperUrl = `https://examination.xuetangx.com/exam_room/show_paper?exam_id=${resolvedLessonId}`;
+        const paperUrl = `${config.examUrl}/exam_room/show_paper?exam_id=${resolvedLessonId}`;
         paperData = await fetchFromXuetangx(paperUrl);
       } catch (err) {
         console.warn(`[Downloader] Failed to fetch exam paper questions:`, err);
       }
 
       try {
-        const resultsUrl = `https://examination.xuetangx.com/exam_room/problem_results?exam_id=${resolvedLessonId}`;
+        const resultsUrl = `${config.examUrl}/exam_room/problem_results?exam_id=${resolvedLessonId}`;
         resultsData = await fetchFromXuetangx(resultsUrl);
       } catch (err) {
         console.warn(`[Downloader] Failed to fetch exam problem results:`, err);
@@ -562,7 +568,7 @@ export async function downloadLesson(
 
     if (!dateStr) {
       try {
-        const infoUrl = `https://www.yuketang.cn/api/v3/classroom-report/student/lesson-info?lesson_id=${resolvedLessonId}`;
+        const infoUrl = `${config.yuketangUrl}/api/v3/classroom-report/student/lesson-info?lesson_id=${resolvedLessonId}`;
         const infoData = await fetchFromYuketang(infoUrl);
         const startTimestamp = infoData.data?.start;
         if (startTimestamp) {
@@ -602,15 +608,15 @@ export async function downloadLesson(
           reviewData = JSON.parse(fileData);
           console.log(`[Offline Downloader] Loaded timeline from offline review file: ${offlineReviewMatch}`);
         } catch (err) {
-          const reviewUrl = `https://www.yuketang.cn/api/v3/classroom-report/student/review?lesson_id=${resolvedLessonId}`;
+          const reviewUrl = `${config.yuketangUrl}/api/v3/classroom-report/student/review?lesson_id=${resolvedLessonId}`;
           reviewData = await fetchFromYuketang(reviewUrl);
         }
       } else {
-        const reviewUrl = `https://www.yuketang.cn/api/v3/classroom-report/student/review?lesson_id=${resolvedLessonId}`;
+        const reviewUrl = `${config.yuketangUrl}/api/v3/classroom-report/student/review?lesson_id=${resolvedLessonId}`;
         reviewData = await fetchFromYuketang(reviewUrl);
       }
     } else {
-      const reviewUrl = `https://www.yuketang.cn/api/v3/classroom-report/student/review?lesson_id=${resolvedLessonId}`;
+      const reviewUrl = `${config.yuketangUrl}/api/v3/classroom-report/student/review?lesson_id=${resolvedLessonId}`;
       reviewData = await fetchFromYuketang(reviewUrl);
     }
     const timeline = reviewData.data?.timelineList || [];

@@ -4,6 +4,7 @@ import { join } from "path";
 import { downloadLesson } from "../src/backend/downloader";
 import { updateConfig, resetConfigCache } from "../src/backend/config";
 import { app } from "../src/index";
+import { HAS_HAR_SAMPLES } from "./har-fixtures";
 
 describe("Downloader Queue and Problem Extraction Tests", () => {
   const testDownloadDir = "test_downloads";
@@ -25,7 +26,7 @@ describe("Downloader Queue and Problem Extraction Tests", () => {
     resetConfigCache();
   });
 
-  test("should download slides and extract problems in offline mode", async () => {
+  test.skipIf(!HAS_HAR_SAMPLES)("should download slides and extract problems in offline mode", async () => {
     const classroomId = "29291320"; // 编译原理
     const lessonId = "1689657328074605440";
     const courseName = "编译原理";
@@ -64,7 +65,7 @@ describe("Downloader Queue and Problem Extraction Tests", () => {
     expect(body.success).toBe(true);
   });
 
-  test("should download exam in offline mode", async () => {
+  test.skipIf(!HAS_HAR_SAMPLES)("should download exam in offline mode", async () => {
     const classroomId = "29287752"; // 计算机图形学
     const lessonId = "4327178";
     const courseName = "计算机图形学";
@@ -84,7 +85,7 @@ describe("Downloader Queue and Problem Extraction Tests", () => {
     expect(content).toContain("考试详情: CG-6&7");
   });
 
-  test("should download multiple presentations in offline mode without conflict", async () => {
+  test.skipIf(!HAS_HAR_SAMPLES)("should download multiple presentations in offline mode without conflict", async () => {
     const classroomId = "29287752";
     const lessonId = "1647680549202234496";
     const courseName = "计算机图形学";

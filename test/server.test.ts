@@ -1,5 +1,6 @@
 import { expect, test, describe } from "bun:test";
 import { app } from "../src/index";
+import { HAS_HAR_SAMPLES } from "./har-fixtures";
 
 describe("Elysia Server Endpoint Tests", () => {
   test("should retrieve /api/config with active configurations", async () => {
@@ -20,7 +21,7 @@ describe("Elysia Server Endpoint Tests", () => {
     expect(htmlText).toContain("雨课堂下载器");
   });
 
-  test("should retrieve available courses in offline mode", async () => {
+  test.skipIf(!HAS_HAR_SAMPLES)("should retrieve available courses in offline mode", async () => {
     const res = await app.handle(new Request("http://localhost/api/offline/courses"));
     expect(res.status).toBe(200);
     const courses = await res.json() as any[];
@@ -29,7 +30,7 @@ describe("Elysia Server Endpoint Tests", () => {
     expect(courses[0].name).toBeDefined();
   });
 
-  test("should toggle offlineMode and intercept requests correctly", async () => {
+  test.skipIf(!HAS_HAR_SAMPLES)("should toggle offlineMode and intercept requests correctly", async () => {
     // 1. Turn on offlineMode
     const toggleOnRes = await app.handle(new Request("http://localhost/api/config/offline", {
       method: "POST",

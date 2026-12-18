@@ -42,7 +42,18 @@
       <section id="login-section" class="card login-card">
         <div class="card-header">
           <h2>微信扫码登录</h2>
-          <p class="subtitle">请使用微信扫描下方二维码登录雨课堂并获取 Session 凭证</p>
+          <p class="subtitle">请先选择站点，再扫描下方二维码登录</p>
+        </div>
+
+        <div class="settings-group" style="margin: 0 0 1rem 0; text-align: left;">
+          <label for="login-site-preset">登录站点：</label>
+          <select id="login-site-preset" class="select-control">
+            <option value="changjiang">长江雨课堂</option>
+            <option value="main">雨课堂主站</option>
+            <option value="huanghe">黄河雨课堂</option>
+            <option value="hetang">荷塘雨课堂</option>
+            <option value="custom">自定义（请在登录后设置）</option>
+          </select>
         </div>
         
         <div class="qr-container">
@@ -76,6 +87,10 @@
             <span class="label">当前模式</span>
             <span class="value">在线模式 (实时同步)</span>
           </div>
+          <div class="credential-row">
+            <span class="label">当前站点</span>
+            <span class="value" id="current-site-label">长江雨课堂</span>
+          </div>
         </div>
 
         <div class="action-buttons">
@@ -87,6 +102,7 @@
       <section id="dashboard-section" class="card dashboard-card hidden">
         <div class="dashboard-header">
           <h2>课程控制台</h2>
+          <span id="dashboard-site-label" style="font-size: 0.75rem; color: var(--text-sub); background: rgba(255,255,255,0.05); padding: 0.2rem 0.6rem; border-radius: 999px;">当前站点：长江雨课堂</span>
           <div class="offline-banner hidden" id="offline-banner">
             ⚠️ 离线模式：正在浏览本地 HAR 归档数据
           </div>
@@ -134,6 +150,32 @@
             <div class="settings-group">
               <label for="setting-concurrency">下载并发限制（线程数）：</label>
               <input type="number" id="setting-concurrency" class="input-control" min="1" max="10" placeholder="5">
+            </div>
+
+            <div class="settings-card" style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--card-border); border-radius: 12px; padding: 1.25rem 1.5rem; display: flex; flex-direction: column; gap: 1rem; margin-bottom: 0.5rem;">
+              <div class="settings-group" style="margin-bottom: 0;">
+                <label for="setting-site-preset">雨课堂站点预设：</label>
+                <select id="setting-site-preset" class="select-control">
+                  <option value="changjiang">长江雨课堂（默认）</option>
+                  <option value="main">雨课堂主站</option>
+                  <option value="huanghe">黄河雨课堂</option>
+                  <option value="hetang">荷塘雨课堂</option>
+                  <option value="custom">自定义</option>
+                </select>
+              </div>
+              <div class="settings-group" style="margin-bottom: 0;">
+                <label for="setting-yuketang-url">主站地址：</label>
+                <input type="text" id="setting-yuketang-url" class="input-control" placeholder="https://changjiang.yuketang.cn">
+              </div>
+              <div class="settings-group" style="margin-bottom: 0;">
+                <label for="setting-ws-url">扫码登录 WebSocket：</label>
+                <input type="text" id="setting-ws-url" class="input-control" placeholder="wss://changjiang.yuketang.cn/wsapp/">
+              </div>
+              <div class="settings-group" style="margin-bottom: 0;">
+                <label for="setting-exam-url">考试/作业站地址：</label>
+                <input type="text" id="setting-exam-url" class="input-control" placeholder="https://changjiang-exam.yuketang.cn">
+              </div>
+              <span style="font-size: 0.75rem; color: var(--text-sub);">修改站点后需要重新扫码登录；考试站地址通常会自动从接口获取。</span>
             </div>
 
             <div class="settings-card" style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--card-border); border-radius: 12px; padding: 1.25rem 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; margin-bottom: 0.5rem;">
@@ -208,6 +250,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=1.0.1"></script>
+  <script src="/app.js?v=1.0.2"></script>
 </body>
 </html>

@@ -1,5 +1,7 @@
 import { promises as fs } from "fs";
 import { join, relative } from "path";
+import { getConfigSync } from "./config";
+import { isActiveTerm } from "./term";
 
 export interface HarEntry {
   request: {
@@ -156,7 +158,9 @@ export function getMockResponse(method: string, urlStr: string): { status: numbe
     if (urlStr.startsWith("http")) {
       urlObj = new URL(urlStr);
     } else {
-      urlObj = new URL(urlStr, "https://www.yuketang.cn");
+      // Use the configured site as base so relative URLs from any preset resolve correctly.
+      const baseUrl = getConfigSync().yuketangUrl || "https://www.yuketang.cn";
+      urlObj = new URL(urlStr, baseUrl);
     }
 
     const pathname = urlObj.pathname;
@@ -210,7 +214,6 @@ export function getAvailableHarCourses(showArchived: boolean = false) {
   if (showArchived) {
     return allCourses;
   }
-  // Term 202502 represents the active ongoing Spring 2026 term.
-  // We keep courses belonging to "latest" or "202502"
-  return allCourses.filter(c => c.term === "latest" || c.term === "202502");
+  // Keep "latest" plus the dynamically-computed active term (single source of truth in term.ts).
+  return allCourses.filter(c => isActiveTerm(c.term, false));
 }

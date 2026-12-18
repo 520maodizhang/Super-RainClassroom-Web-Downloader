@@ -1,6 +1,7 @@
 import { Elysia } from "elysia";
 import { getMockResponse, getAvailableHarCourses } from "./har-parser";
 import { loadConfig, updateConfig } from "./config";
+import { currentTermCode, isActiveTerm } from "./term";
 
 /**
  * Elysia plugin managing the offline status toggle and intercepting
@@ -36,7 +37,7 @@ export const offlinePlugin = new Elysia()
           "cookie": cookieHeader.join("; "),
           "x-csrftoken": cookies.csrftoken || "",
           "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-          "referer": "https://www.yuketang.cn/",
+          "referer": `${config.yuketangUrl}/`,
           "xtbz": cookies.xtbz || "ykt",
           "university-id": cookies.university_id || "",
           "platform-id": cookies.platform_id || "3",
@@ -45,7 +46,7 @@ export const offlinePlugin = new Elysia()
         };
 
         console.log("[Online] Sending request to YuKeTang course list API (identity=2)...");
-        const resList = await fetch("https://www.yuketang.cn/v2/api/web/courses/list?identity=2", {
+        const resList = await fetch(`${config.yuketangUrl}/v2/api/web/courses/list?identity=2`, {
           headers: yktHeaders
         });
         if (!resList.ok) {
@@ -63,10 +64,11 @@ export const offlinePlugin = new Elysia()
 
         let filteredList = list;
         if (!config.showArchived) {
-          filteredList = list.filter((item: any) => {
-            const term = String(item.term || "");
-            return term === "202502" || term === "latest";
-          });
+          const activeTerm = currentTermCode();
+          filteredList = list.filter((item: any) =>
+            isActiveTerm(String(item.term || ""), false)
+          );
+          console.log(`[Online] Active term code: ${activeTerm}`);
         }
         console.log(`[Online] Filtered list size: ${filteredList.length} (showArchived: ${config.showArchived})`);
 
@@ -77,7 +79,7 @@ export const offlinePlugin = new Elysia()
             const courseName = item.course?.name || item.name || "未知课程";
             try {
               console.log(`[Online] Fetching classroom sign details for cid: ${cid} (${courseName})`);
-              const resDetail = await fetch(`https://www.yuketang.cn/v2/api/web/classrooms/${cid}?role=5`, {
+              const resDetail = await fetch(`${config.yuketangUrl}/v2/api/web/classrooms/${cid}?role=5`, {
                 headers: yktHeaders
               });
               if (resDetail.ok) {
@@ -140,7 +142,7 @@ export const offlinePlugin = new Elysia()
 
     if (isRainClassroomApi) {
       if (!config.offlineMode) {
-        // ONLINE PROXY MODE: Forward to yuketang.cn with cookies
+        // ONLINE PROXY MODE: Forward to the configured Yuketang site with cookies
         console.log(`[Online Proxy] Forwarding: ${request.method} ${urlObj.pathname}${urlObj.search}`);
         const cookies = config.cookies;
         const cookieHeader = [
@@ -154,12 +156,12 @@ export const offlinePlugin = new Elysia()
           cookieHeader.push(`_cf_bm=${cookies._cf_bm}`);
         }
 
-        const targetUrl = `https://www.yuketang.cn${pathname}${urlObj.search}`;
+        const targetUrl = `${config.yuketangUrl}${pathname}${urlObj.search}`;
         const headers: Record<string, string> = {
           "cookie": cookieHeader.join("; "),
           "x-csrftoken": cookies.csrftoken || "",
           "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-          "referer": "https://www.yuketang.cn/",
+          "referer": `${config.yuketangUrl}/`,
           "xtbz": cookies.xtbz || "ykt",
           "university-id": cookies.university_id || "",
           "platform-id": cookies.platform_id || "3",

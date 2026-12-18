@@ -36,12 +36,23 @@ export const app = new Elysia()
       showArchived: activeConfig.showArchived,
       autoConvertPdf: activeConfig.autoConvertPdf,
       autoConvertPpt: activeConfig.autoConvertPpt,
+      yuketangUrl: activeConfig.yuketangUrl,
+      yuketangWsUrl: activeConfig.yuketangWsUrl,
+      examUrl: activeConfig.examUrl,
       authenticated: !!activeConfig.cookies.sessionid
     };
   })
-  .post("/api/config", async ({ body }: { body: Partial<Config> }) => {
+  .post("/api/config", async ({ body, set }: { body: Partial<Config>; set: any }) => {
     console.log("[Server] POST /api/config received body:", JSON.stringify(body));
-    const updated = await updateConfig(body);
+    let updated: Config;
+    try {
+      updated = await updateConfig(body);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error("[Server] Config update rejected:", message);
+      set.status = 400;
+      return { success: false, error: message };
+    }
     console.log(`[Server] config updated: offlineMode=${updated.offlineMode}, authenticated=${!!updated.cookies.sessionid}`);
     return {
       success: true,
@@ -53,6 +64,9 @@ export const app = new Elysia()
         showArchived: updated.showArchived,
         autoConvertPdf: updated.autoConvertPdf,
         autoConvertPpt: updated.autoConvertPpt,
+        yuketangUrl: updated.yuketangUrl,
+        yuketangWsUrl: updated.yuketangWsUrl,
+        examUrl: updated.examUrl,
         authenticated: !!updated.cookies.sessionid
       }
     };
