@@ -2,6 +2,7 @@ import { Elysia } from "elysia";
 import { getMockResponse, getAvailableHarCourses } from "./har-parser";
 import { loadConfig, updateConfig } from "./config";
 import { currentTermCode, isActiveTerm } from "./term";
+import { extractTeacher } from "./teacher";
 
 /**
  * Elysia plugin managing the offline status toggle and intercepting
@@ -77,6 +78,9 @@ export const offlinePlugin = new Elysia()
           filteredList.map(async (item: any) => {
             const cid = item.classroom_id;
             const courseName = item.course?.name || item.name || "未知课程";
+            // Instructor is present on either the list item or the classroom detail,
+            // depending on the site. Keep the first non-empty result for the card.
+            let teacher = extractTeacher(item);
             try {
               console.log(`[Online] Fetching classroom sign details for cid: ${cid} (${courseName})`);
               const resDetail = await fetch(`${config.yuketangUrl}/v2/api/web/classrooms/${cid}?role=5`, {
@@ -86,11 +90,13 @@ export const offlinePlugin = new Elysia()
                 const detail = await resDetail.json();
                 if (detail.errcode === 0) {
                   console.log(`[Online] Successfully resolved sign for ${cid} -> ${detail.data?.course_sign}`);
+                  if (!teacher) teacher = extractTeacher(detail.data);
                   return {
                     id: String(cid),
                     name: courseName,
                     courseSign: detail.data?.course_sign || "",
-                    term: String(item.term || "latest")
+                    term: String(item.term || "latest"),
+                    teacher
                   };
                 } else {
                   console.warn(`[Online] Failed to resolve sign for ${cid}: errcode ${detail.errcode}, errmsg ${detail.errmsg}`);
@@ -105,7 +111,8 @@ export const offlinePlugin = new Elysia()
               id: String(cid),
               name: courseName,
               courseSign: "",
-              term: String(item.term || "latest")
+              term: String(item.term || "latest"),
+              teacher
             };
           })
         );

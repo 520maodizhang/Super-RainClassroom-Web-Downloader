@@ -178,13 +178,24 @@ document.getElementById("login-site-preset").addEventListener("change", async (e
   }
 });
 
+// Escape text before injecting it into card markup.
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[ch]);
+}
+
 // Render Widescreen Course Card Grid
 function renderCourseGrid(courses) {
   coursesGrid.innerHTML = "";
   if (courses.length === 0) {
     const searching = document.getElementById("course-search").value.trim();
     coursesGrid.innerHTML = searching
-      ? `<div class="no-result">没有找到匹配「${searching.replace(/</g, "&lt;")}」的课程，试试其他关键词</div>`
+      ? `<div class="no-result">没有找到匹配「${escapeHtml(searching)}」的课程，试试其他关键词</div>`
       : '<div class="placeholder-text">暂无课程数据，请检查设置</div>';
     return;
   }
@@ -206,14 +217,19 @@ function renderCourseGrid(courses) {
 
     const grad = gradients[index % gradients.length];
     const termLabel = course.term === "latest" ? "最新学期" : (course.term || "未知学期");
+    const teacher = String(course.teacher || "").trim();
+    const teacherLabel = escapeHtml(teacher || "教师未标注");
 
     card.innerHTML = `
       <div class="course-card-header" style="background: ${grad};">
-        <span style="font-size: 0.75rem; opacity: 0.9; font-weight: 500;">${termLabel}</span>
+        <span style="font-size: 0.75rem; opacity: 0.9; font-weight: 500;">${escapeHtml(termLabel)}</span>
         <span style="font-size: 1rem; opacity: 0.8;">🏫</span>
       </div>
       <div class="course-card-body">
-        <div class="course-card-name" title="${course.name}">${course.name}</div>
+        <div class="course-card-name" title="${escapeHtml(course.name)}">${escapeHtml(course.name)}</div>
+        <div class="course-card-teacher${teacher ? "" : " is-empty"}" title="授课教师：${teacherLabel}">
+          <span class="teacher-icon">👤</span><span class="teacher-name">${teacherLabel}</span>
+        </div>
         <div class="course-card-meta">
           <span>进入课程大纲</span>
           <span style="font-weight: 600; color: var(--primary);">→</span>

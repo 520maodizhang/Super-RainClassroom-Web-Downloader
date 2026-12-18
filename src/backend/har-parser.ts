@@ -2,6 +2,7 @@ import { promises as fs } from "fs";
 import { join, relative } from "path";
 import { getConfigSync } from "./config";
 import { isActiveTerm } from "./term";
+import { extractTeacher } from "./teacher";
 
 export interface HarEntry {
   request: {
@@ -37,7 +38,7 @@ const HAR_DIR = join(process.cwd(), "docs");
 const harPathnameIndex = new Map<string, CachedResponse[]>();
 
 // List of indexed courses parsed from classrooms or logs
-const cachedCourses = new Set<{ id: string; name: string; courseSign: string; term: string }>();
+const cachedCourses = new Set<{ id: string; name: string; courseSign: string; term: string; teacher: string }>();
 
 /**
  * Recursively retrieves all .har files in a directory.
@@ -72,7 +73,7 @@ export async function initHarIndex(): Promise<void> {
     const harFiles = await getHarFilesRecursive(HAR_DIR);
     console.log(`[HAR] Found ${harFiles.length} HAR files:`, harFiles.map(f => relative(HAR_DIR, f)));
 
-    const seenCourses = new Map<string, { id: string; name: string; courseSign: string; term: string }>();
+    const seenCourses = new Map<string, { id: string; name: string; courseSign: string; term: string; teacher: string }>();
 
     for (const filePath of harFiles) {
       const fileRelativePath = relative(HAR_DIR, filePath);
@@ -126,12 +127,39 @@ export async function initHarIndex(): Promise<void> {
             const classroomId = urlObj.searchParams.get("classroom_id") || urlObj.searchParams.get("cid") || "";
             const courseSign = urlObj.searchParams.get("course_sign") || urlObj.searchParams.get("sign") || "";
             const term = urlObj.searchParams.get("term") || "latest";
-            
+
             const payload = JSON.parse(text);
             const courseName = payload.data?.course_name || payload.data?.name || "";
-            
+            const teacher = extractTeacher(payload.data, payload) || seenCourses.get(classroomId)?.teacher || "";
+
             if (classroomId && courseName) {
-              seenCourses.set(classroomId, { id: classroomId, name: courseName, courseSign, term });
+              seenCourses.set(classroomId, { id: classroomId, name: courseName, courseSign, term, teacher });
+            }
+          } catch {}
+        }
+
+        // Course-list responses in a HAR also carry instructor names. Merge them
+        // into the same course records so offline search behaves like online.
+        if (pathname.includes("/v2/api/web/courses/list")) {
+          try {
+            const payload = JSON.parse(text);
+            const list = payload.data?.list || payload.data || [];
+            if (Array.isArray(list)) {
+              for (const item of list) {
+                if (!item || typeof item !== "object") continue;
+                const cid = String(item.classroom_id || item.id || "");
+                if (!cid) continue;
+                const existing = seenCourses.get(cid);
+                const name = item.course?.name || item.name || existing?.name || "";
+                if (!name) continue;
+                seenCourses.set(cid, {
+                  id: cid,
+                  name,
+                  courseSign: item.course_sign || existing?.courseSign || "",
+                  term: String(item.term || existing?.term || "latest"),
+                  teacher: extractTeacher(item) || existing?.teacher || ""
+                });
+              }
             }
           } catch {}
         }

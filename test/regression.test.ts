@@ -9,6 +9,7 @@ import {
   systemFolders
 } from "../src/backend/paths";
 import { buildNativePickCommand, parsePickerOutput } from "../src/backend/native-picker";
+import { extractTeacher } from "../src/backend/teacher";
 import {
   applyConfigUpdate,
   validateConfigUpdates,
@@ -77,6 +78,50 @@ describe("Term code helpers (shared by online + offline course filters)", () => 
     const now = new Date(2026, 11, 18);
     expect(isActiveTerm("", false, now)).toBe(false);
     expect(isActiveTerm("", true, now)).toBe(true);
+  });
+});
+
+describe("Teacher extraction (card label + course search)", () => {
+  test("reads a plain teacher_name string", () => {
+    expect(extractTeacher({ teacher_name: "  张三  " })).toBe("张三");
+    expect(extractTeacher({ teacherName: "李四" })).toBe("李四");
+  });
+
+  test("reads a single teacher object", () => {
+    expect(extractTeacher({ teacher: { name: "王五" } })).toBe("王五");
+    expect(extractTeacher({ instructor: { realname: "赵六" } })).toBe("赵六");
+  });
+
+  test("joins multiple teachers and de-duplicates them", () => {
+    const item = {
+      teachers: [
+        { name: "张三" },
+        { realname: "李四" },
+        { name: "张三" }
+      ]
+    };
+    expect(extractTeacher(item)).toBe("张三、李四");
+  });
+
+  test("falls back to a nested course object", () => {
+    expect(extractTeacher({ course: { name: "物理", teacher_name: "钱七" } })).toBe("钱七");
+  });
+
+  test("earlier sources win, later ones fill in the gap", () => {
+    const listItem = { name: "课程A", teacher_name: "列表老师" };
+    const detail = { data: { teacher: { name: "详情老师" } } };
+    expect(extractTeacher(listItem, detail)).toBe("列表老师");
+    expect(extractTeacher({}, detail)).toBe("详情老师");
+  });
+
+  test("ignores a course website mistakenly stored in the teacher field", () => {
+    expect(extractTeacher({ teacher_name: "上课网站 http://zcst.fanya.chaoxing.com/" })).toBe("");
+    expect(extractTeacher({ teacher: "https://example.com" })).toBe("");
+  });
+
+  test("returns an empty string when no teacher field is present", () => {
+    expect(extractTeacher({ name: "课程A", term: "202601" })).toBe("");
+    expect(extractTeacher(null, undefined, 42)).toBe("");
   });
 });
 

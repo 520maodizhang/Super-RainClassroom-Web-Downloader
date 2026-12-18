@@ -937,7 +937,7 @@ input:checked + .slider:before {
 .course-card {
   display: flex;
   flex-direction: column;
-  height: 140px;
+  min-height: 160px;
   border-radius: 14px;
   overflow: hidden;
   background: var(--card-bg);
@@ -999,6 +999,28 @@ input:checked + .slider:before {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.course-card-teacher {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  font-size: 0.78rem;
+  color: var(--text-sub);
+  min-width: 0;
+}
+.course-card-teacher .teacher-icon {
+  flex: 0 0 auto;
+  font-size: 0.8rem;
+}
+.course-card-teacher .teacher-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.course-card-teacher.is-empty {
+  opacity: 0.55;
 }
 
 .course-card-meta {
