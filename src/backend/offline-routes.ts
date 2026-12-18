@@ -5,6 +5,33 @@ import { currentTermCode, isActiveTerm } from "./term";
 import { extractTeacher } from "./teacher";
 
 /**
+ * Retry transient upstream failures (HTTP 5xx / network errors).
+ * The Changjiang API occasionally returns 500 for a single course-list or
+ * classroom-detail call; without a retry the whole list fell back to an empty
+ * HAR cache and the dashboard showed "no courses".
+ */
+export async function fetchWithRetry(
+  url: string,
+  headers: Record<string, string>,
+  attempts = 3
+): Promise<Response> {
+  let lastError: unknown = new Error("fetch failed");
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const res = await fetch(url, { headers });
+      if (res.status < 500) return res;
+      lastError = new Error(`HTTP ${res.status}`);
+    } catch (err) {
+      lastError = err;
+    }
+    if (i < attempts - 1) {
+      await new Promise((resolve) => setTimeout(resolve, 300 * (i + 1)));
+    }
+  }
+  throw lastError;
+}
+
+/**
  * Elysia plugin managing the offline status toggle and intercepting
  * Rain Classroom API routes when operating in offline mode.
  */
@@ -47,9 +74,10 @@ export const offlinePlugin = new Elysia()
         };
 
         console.log("[Online] Sending request to YuKeTang course list API (identity=2)...");
-        const resList = await fetch(`${config.yuketangUrl}/v2/api/web/courses/list?identity=2`, {
-          headers: yktHeaders
-        });
+        const resList = await fetchWithRetry(
+          `${config.yuketangUrl}/v2/api/web/courses/list?identity=2`,
+          yktHeaders
+        );
         if (!resList.ok) {
           throw new Error(`Courses list HTTP error: ${resList.status}`);
         }
@@ -83,9 +111,10 @@ export const offlinePlugin = new Elysia()
             let teacher = extractTeacher(item);
             try {
               console.log(`[Online] Fetching classroom sign details for cid: ${cid} (${courseName})`);
-              const resDetail = await fetch(`${config.yuketangUrl}/v2/api/web/classrooms/${cid}?role=5`, {
-                headers: yktHeaders
-              });
+              const resDetail = await fetchWithRetry(
+                `${config.yuketangUrl}/v2/api/web/classrooms/${cid}?role=5`,
+                yktHeaders
+              );
               if (resDetail.ok) {
                 const detail = await resDetail.json();
                 if (detail.errcode === 0) {

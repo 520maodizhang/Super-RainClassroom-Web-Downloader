@@ -10,6 +10,7 @@ import {
 } from "../src/backend/paths";
 import { buildNativePickCommand, parsePickerOutput } from "../src/backend/native-picker";
 import { extractTeacher } from "../src/backend/teacher";
+import { fetchWithRetry } from "../src/backend/offline-routes";
 import {
   applyConfigUpdate,
   validateConfigUpdates,
@@ -122,6 +123,63 @@ describe("Teacher extraction (card label + course search)", () => {
   test("returns an empty string when no teacher field is present", () => {
     expect(extractTeacher({ name: "课程A", term: "202601" })).toBe("");
     expect(extractTeacher(null, undefined, 42)).toBe("");
+  });
+});
+
+describe("Upstream 5xx retry (keeps the course list from going empty)", () => {
+  test("retries transient 5xx responses and succeeds", async () => {
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls++;
+      return calls < 3
+        ? new Response("upstream error", { status: 503 })
+        : new Response("ok", { status: 200 });
+    }) as typeof fetch;
+    try {
+      const res = await fetchWithRetry("https://example.test/list", {}, 3);
+      expect(res.status).toBe(200);
+      expect(calls).toBe(3);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test("does not retry a 4xx response", async () => {
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls++;
+      return new Response("unauthorized", { status: 401 });
+    }) as typeof fetch;
+    try {
+      const res = await fetchWithRetry("https://example.test/list", {}, 3);
+      expect(res.status).toBe(401);
+      expect(calls).toBe(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test("throws after exhausting all attempts", async () => {
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls++;
+      return new Response("down", { status: 500 });
+    }) as typeof fetch;
+    try {
+      let threw = false;
+      try {
+        await fetchWithRetry("https://example.test/list", {}, 2);
+      } catch {
+        threw = true;
+      }
+      expect(threw).toBe(true);
+      expect(calls).toBe(2);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });
 
