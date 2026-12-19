@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=1.0.9">
+  <link rel="stylesheet" href="/style.css?v=1.1.0">
 </head>
 <body>
   <!-- Dynamic background glow elements matching Firefly styling -->
@@ -138,7 +138,10 @@
             <!-- Right Side: Outline details list -->
             <div class="console-right">
               <div class="chapters-wrapper">
-                <h3 id="selected-course-title">章节大纲</h3>
+                <div class="chapters-header-row">
+                  <h3 id="selected-course-title">章节大纲</h3>
+                  <button id="btn-download-all" class="btn btn-primary btn-sm hidden" title="下载本课程全部课件、考试与作业">下载整门课</button>
+                </div>
                 <div id="chapters-list" class="chapters-list-container">
                   <div class="placeholder-text">请在左侧选择一门课程以展示大纲</div>
                 </div>
@@ -276,6 +279,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=1.0.9"></script>
+  <script src="/app.js?v=1.1.0"></script>
 </body>
 </html>

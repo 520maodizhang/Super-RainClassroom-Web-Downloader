@@ -22,6 +22,7 @@ const selectedCourseTitle = document.getElementById("selected-course-title");
 let socket = null;
 let currentOfflineMode = false;
 let currentSelectedCourseName = "";
+let currentCourseLessons = []; // downloadable lessons of the currently selected course
 let currentSiteUrl = "";
 let allCourses = []; // full course list; search filters a copy for rendering
 
@@ -317,6 +318,8 @@ async function loadCourseChapters(classroomId, sign) {
   console.log(`[App] Starting to load course chapters for classroomId: ${classroomId}, sign: ${sign}`);
   try {
     chaptersList.innerHTML = '<div class="spinner" style="margin: 2rem auto;"></div>';
+    const initBatchBtn = document.getElementById("btn-download-all");
+    if (initBatchBtn) initBatchBtn.classList.add("hidden");
     
     // Fetch chapters (intercepted by backend if in offline mode)
     const url = `/mooc-api/v1/lms/learn/course/chapter?cid=${classroomId}&sign=${sign}&term=latest&classroom_id=${classroomId}`;
@@ -351,6 +354,29 @@ async function loadCourseChapters(classroomId, sign) {
     });
     
     chaptersList.innerHTML = "";
+
+    // Collect downloadable lessons for the "download whole course" action
+    const downloadable = [];
+    chapters.forEach(chap => {
+      (chap.section_leaf_list || []).forEach(leaf => {
+        if ([8, 5, 9].includes(leaf.leaf_type) && leaf.lessonIndex !== undefined) {
+          downloadable.push({
+            lessonId: leaf.id,
+            lessonIndex: leaf.lessonIndex,
+            lessonTitle: leaf.name,
+            leafType: leaf.leaf_type
+          });
+        }
+      });
+    });
+    currentCourseLessons = downloadable;
+    const batchBtn = document.getElementById("btn-download-all");
+    if (batchBtn) {
+      batchBtn.classList.toggle("hidden", downloadable.length === 0);
+      batchBtn.textContent = `下载整门课（${downloadable.length} 项）`;
+      batchBtn.onclick = () => triggerBatchDownload(classroomId, currentSelectedCourseName, downloadable);
+    }
+
     if (chapters.length === 0) {
       chaptersList.innerHTML = '<div class="placeholder-text">该课程暂无章节大纲数据</div>';
       return;
@@ -667,6 +693,7 @@ const modalStatusText = document.getElementById("modal-status-text");
 const btnCloseModal = document.getElementById("btn-close-modal");
 
 let activeDownloadLessonId = null;
+let activeBatchId = null;
 
 // Initialize WebSocket progress subscriber connection
 let downloadSocket = null;
@@ -684,6 +711,8 @@ function connectDownloadWebSocket() {
       const data = JSON.parse(event.data);
       if (data.type === "download_progress" && data.lessonId === activeDownloadLessonId) {
         updateProgressUI(data);
+      } else if (data.type === "download_progress" && activeBatchId && data.lessonId === activeBatchId) {
+        updateProgressUI(data, true);
       }
     } catch (err) {
       console.error("[App] Error parsing download WS message:", err);
@@ -696,20 +725,26 @@ function connectDownloadWebSocket() {
   };
 }
 
-function updateProgressUI(data) {
+function updateProgressUI(data, isBatch = false) {
   modalProgressBar.style.width = `${data.percent}%`;
   modalPercent.textContent = `${data.percent}%`;
   modalSpeed.textContent = data.speed;
 
   switch (data.status) {
     case "pending":
-      modalStatusText.textContent = "正在连接雨课堂 API 准备幻灯片树...";
+      modalStatusText.textContent = isBatch
+        ? `已提交 ${data.detail?.total ?? 0} 项任务，正在逐项下载...`
+        : "正在连接雨课堂 API 准备幻灯片树...";
       break;
     case "downloading":
-      modalStatusText.textContent = "正在多线程并发下载幻灯片及提取测试题...";
+      modalStatusText.textContent = isBatch
+        ? `批量下载中：已完成 ${data.detail?.downloaded ?? "?"}/${data.detail?.total ?? "?"} 项，失败 ${data.detail?.failed ?? 0} 项`
+        : "正在多线程并发下载幻灯片及提取测试题...";
       break;
     case "completed":
-      modalStatusText.textContent = "✓ 课件及题库下载提取成功！文件已保存在指定的下载目录。";
+      modalStatusText.textContent = isBatch
+        ? `✓ 整门课下载完成：${data.detail?.downloaded ?? "?"}/${data.detail?.total ?? "?"} 项，文件已保存在指定目录。`
+        : "✓ 课件及题库下载提取成功！文件已保存在指定的下载目录。";
       modalProgressBar.style.width = "100%";
       modalPercent.textContent = "100%";
       modalSpeed.textContent = "0 KB/s";
@@ -717,7 +752,9 @@ function updateProgressUI(data) {
       break;
     case "partial": {
       const d = data.detail || {};
-      const parts = [`⚠️ 部分下载成功：${d.downloaded ?? "?"}/${d.total ?? "?"} 项完成`];
+      const parts = isBatch
+        ? [`⚠️ 整门课部分成功：${d.downloaded ?? "?"}/${d.total ?? "?"} 项完成`]
+        : [`⚠️ 部分下载成功：${d.downloaded ?? "?"}/${d.total ?? "?"} 项完成`];
       if (d.skipped) parts.push(`${d.skipped} 项已存在跳过`);
       if (d.failed) parts.push(`${d.failed} 项失败`);
       if (d.warnings?.length) parts.push(d.warnings.join("；"));
@@ -781,9 +818,50 @@ async function triggerLessonDownload(classroomId, lessonId, courseName, lessonIn
   }
 }
 
+async function triggerBatchDownload(classroomId, courseName, lessons) {
+  if (!lessons || lessons.length === 0) {
+    alert("本课程没有可下载的课件、考试或作业。");
+    return;
+  }
+  activeBatchId = `pending_${Date.now()}`;
+  activeDownloadLessonId = null;
+  modalTitle.textContent = `正在批量下载：${courseName}（${lessons.length} 项）`;
+  modalProgressBar.style.width = "0%";
+  modalPercent.textContent = "0%";
+  modalSpeed.textContent = "0 KB/s";
+  modalStatusText.textContent = "正在提交整门课下载任务...";
+  btnCloseModal.classList.add("hidden");
+  progressModal.classList.remove("hidden");
+
+  connectDownloadWebSocket();
+
+  try {
+    const res = await fetch("/api/download/batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ classroomId, courseName, lessons })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.message || `HTTP ${res.status}`);
+    }
+    activeBatchId = data.batchId;
+  } catch (err) {
+    console.error("[App] Trigger batch download error:", err);
+    updateProgressUI({
+      lessonId: activeBatchId,
+      percent: 0,
+      speed: "0 KB/s",
+      status: "failed",
+      detail: { warnings: [err.message || String(err)] }
+    }, true);
+  }
+}
+
 btnCloseModal.addEventListener("click", () => {
   progressModal.classList.add("hidden");
   activeDownloadLessonId = null;
+  activeBatchId = null;
 });
 
 // ---------- Folder picker ----------

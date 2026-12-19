@@ -21,6 +21,18 @@ describe("Elysia Server Endpoint Tests", () => {
     expect(htmlText).toContain("雨课堂下载器");
   });
 
+  test("batch download rejects an empty lesson list", async () => {
+    const res = await app.handle(new Request("http://localhost/api/download/batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ classroomId: "1", courseName: "测试课程", lessons: [] })
+    }));
+    expect(res.status).toBe(200);
+    const data = await res.json() as { success: boolean; message: string };
+    expect(data.success).toBe(false);
+    expect(data.message).toContain("没有可下载");
+  });
+
   test.skipIf(!HAS_HAR_SAMPLES)("should retrieve available courses in offline mode", async () => {
     const res = await app.handle(new Request("http://localhost/api/offline/courses"));
     expect(res.status).toBe(200);

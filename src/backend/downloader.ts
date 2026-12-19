@@ -39,6 +39,12 @@ export interface DownloadDetail {
   total?: number;
 }
 
+export interface LessonResult {
+  lessonId: string;
+  status: "completed" | "partial" | "failed";
+  detail?: DownloadDetail;
+}
+
 export function broadcastProgress(
   lessonId: string,
   percent: number,
@@ -348,7 +354,7 @@ export async function downloadLesson(
   lessonIndex: number,
   lessonTitle: string,
   leafType: number = 8
-): Promise<void> {
+): Promise<LessonResult> {
   broadcastProgress(lessonId, 0, "0 KB/s", "pending");
 
   try {
@@ -570,14 +576,16 @@ export async function downloadLesson(
         total: attachments.length + (paperData ? 1 : 0)
       };
       if (!hasAnyContent) {
-        broadcastProgress(lessonId, 0, "0 KB/s", "failed", {
+        const failDetail = {
           ...detail,
           warnings: [...warnings, "未获取到任何可用数据，生成的文件只有占位内容"]
-        });
-      } else {
-        broadcastProgress(lessonId, 100, "0 KB/s", warnings.length > 0 ? "partial" : "completed", detail);
+        };
+        broadcastProgress(lessonId, 0, "0 KB/s", "failed", failDetail);
+        return { lessonId, status: "failed", detail: failDetail };
       }
-      return;
+      const status = warnings.length > 0 ? "partial" : "completed";
+      broadcastProgress(lessonId, 100, "0 KB/s", status, detail);
+      return { lessonId, status, detail };
     }
 
     const cleanCourse = cleanFilename(courseName);
@@ -854,22 +862,28 @@ export async function downloadLesson(
       total: totalSlidesCount
     };
     if (totalSlidesCount === 0) {
-      broadcastProgress(lessonId, 0, "0 KB/s", "failed", {
+      const failDetail = {
         ...detail,
         warnings: ["未解析到任何幻灯片，可能课件尚未上传或鉴权失败"]
-      });
-    } else if (failedCount > 0) {
-      broadcastProgress(lessonId, 100, "0 KB/s", "partial", {
+      };
+      broadcastProgress(lessonId, 0, "0 KB/s", "failed", failDetail);
+      return { lessonId, status: "failed", detail: failDetail };
+    }
+    if (failedCount > 0) {
+      const partialDetail = {
         ...detail,
         warnings: [`${failedCount} 张幻灯片下载失败，已完成的文件仍然可用`]
-      });
-    } else {
-      broadcastProgress(lessonId, 100, "0 KB/s", "completed", detail);
+      };
+      broadcastProgress(lessonId, 100, "0 KB/s", "partial", partialDetail);
+      return { lessonId, status: "partial", detail: partialDetail };
     }
+    broadcastProgress(lessonId, 100, "0 KB/s", "completed", detail);
+    return { lessonId, status: "completed", detail };
   } catch (err: any) {
     console.error(`[Downloader] Failed to download lesson ${lessonId}:`, err);
-    broadcastProgress(lessonId, 0, "0 KB/s", "failed");
-    throw err;
+    const failDetail: DownloadDetail = { warnings: [err?.message || String(err)] };
+    broadcastProgress(lessonId, 0, "0 KB/s", "failed", failDetail);
+    return { lessonId, status: "failed", detail: failDetail };
   }
 }
 
