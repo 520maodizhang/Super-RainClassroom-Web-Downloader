@@ -486,6 +486,8 @@ async function checkSession() {
       if (pdfEl) pdfEl.checked = !!config.autoConvertPdf;
       const pptEl = document.getElementById("setting-auto-convert-ppt");
       if (pptEl) pptEl.checked = !!config.autoConvertPpt;
+      const forceEl = document.getElementById("setting-force-redownload");
+      if (forceEl) forceEl.checked = !!config.forceRedownload;
 
       // Populate Yuketang site settings
       const siteUrl = config.yuketangUrl || "https://changjiang.yuketang.cn";
@@ -617,6 +619,8 @@ btnSaveSettings.addEventListener("click", async () => {
   const autoConvertPdf = autoConvertPdfEl ? autoConvertPdfEl.checked : false;
   const autoConvertPptEl = document.getElementById("setting-auto-convert-ppt");
   const autoConvertPpt = autoConvertPptEl ? autoConvertPptEl.checked : false;
+  const forceRedownloadEl = document.getElementById("setting-force-redownload");
+  const forceRedownload = forceRedownloadEl ? forceRedownloadEl.checked : false;
 
   const xuetangxCookieRaw = document.getElementById("setting-xuetangx-cookie").value.trim();
   const xuetangxCookies = {
@@ -660,6 +664,7 @@ btnSaveSettings.addEventListener("click", async () => {
         showArchived,
         autoConvertPdf,
         autoConvertPpt,
+        forceRedownload,
         yuketangUrl: document.getElementById("setting-yuketang-url").value.trim(),
         yuketangWsUrl: document.getElementById("setting-ws-url").value.trim(),
         examUrl: document.getElementById("setting-exam-url").value.trim(),
@@ -725,10 +730,36 @@ function connectDownloadWebSocket() {
   };
 }
 
+function renderModalDetail(detail) {
+  const box = document.getElementById("modal-detail");
+  if (!box) return;
+  if (!detail || (detail.downloaded === undefined && detail.skipped === undefined && detail.failed === undefined && !detail.warnings?.length)) {
+    box.classList.add("hidden");
+    return;
+  }
+  box.classList.remove("hidden");
+  const doneEl = document.getElementById("detail-done");
+  const skippedEl = document.getElementById("detail-skipped");
+  const failedEl = document.getElementById("detail-failed");
+  const warningsEl = document.getElementById("detail-warnings");
+  if (doneEl) doneEl.textContent = detail.total !== undefined ? `${detail.downloaded ?? 0} / ${detail.total}` : String(detail.downloaded ?? 0);
+  if (skippedEl) skippedEl.textContent = String(detail.skipped ?? 0);
+  if (failedEl) failedEl.textContent = String(detail.failed ?? 0);
+  if (warningsEl) {
+    warningsEl.innerHTML = "";
+    for (const w of detail.warnings || []) {
+      const li = document.createElement("li");
+      li.textContent = w;
+      warningsEl.appendChild(li);
+    }
+  }
+}
+
 function updateProgressUI(data, isBatch = false) {
   modalProgressBar.style.width = `${data.percent}%`;
   modalPercent.textContent = `${data.percent}%`;
   modalSpeed.textContent = data.speed;
+  renderModalDetail(data.detail);
 
   switch (data.status) {
     case "pending":
@@ -784,6 +815,7 @@ async function triggerLessonDownload(classroomId, lessonId, courseName, lessonIn
   modalPercent.textContent = "0%";
   modalSpeed.textContent = "0 KB/s";
   modalStatusText.textContent = "正在提交下载任务到队列...";
+  renderModalDetail(null);
   btnCloseModal.classList.add("hidden");
   progressModal.classList.remove("hidden");
 
@@ -830,6 +862,7 @@ async function triggerBatchDownload(classroomId, courseName, lessons) {
   modalPercent.textContent = "0%";
   modalSpeed.textContent = "0 KB/s";
   modalStatusText.textContent = "正在提交整门课下载任务...";
+  renderModalDetail(null);
   btnCloseModal.classList.add("hidden");
   progressModal.classList.remove("hidden");
 

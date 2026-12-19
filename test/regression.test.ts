@@ -226,6 +226,14 @@ describe("Config update validation", () => {
   test("rejects an out-of-range port", () => {
     expect(() => validateConfigUpdates({ port: 70000 }, baseConfig())).toThrow(/端口/);
   });
+
+  test("accepts and merges forceRedownload without clearing session", () => {
+    const current = baseConfig();
+    current.cookies.sessionid = "keep-me";
+    const { config } = applyConfigUpdate(current, { forceRedownload: true });
+    expect(config.forceRedownload).toBe(true);
+    expect(config.cookies.sessionid).toBe("keep-me");
+  });
 });
 
 describe("Config update merge — site change clears stale session", () => {

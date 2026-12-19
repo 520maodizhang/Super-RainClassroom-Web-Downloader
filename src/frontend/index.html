@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=1.1.0">
+  <link rel="stylesheet" href="/style.css?v=1.1.1">
 </head>
 <body>
   <!-- Dynamic background glow elements matching Firefly styling -->
@@ -215,13 +215,24 @@
                 </label>
               </div>
 
-              <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 1rem; border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
                 <div style="display: flex; flex-direction: column; gap: 0.25rem; text-align: left; padding-right: 1.5rem;">
                   <label for="setting-auto-convert-ppt" style="font-size: 0.9rem; font-weight: 500; color: var(--text-main); cursor: pointer; user-select: none;">下载课件后自动转换为 PPT 格式</label>
                   <span style="font-size: 0.75rem; color: var(--text-sub);">下载课件图片完成后，自动生成 16:9 比例的高清 PowerPoint 课件</span>
                 </div>
                 <label class="switch">
                   <input type="checkbox" id="setting-auto-convert-ppt">
+                  <span class="slider round"></span>
+                </label>
+              </div>
+
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div style="display: flex; flex-direction: column; gap: 0.25rem; text-align: left; padding-right: 1.5rem;">
+                  <label for="setting-force-redownload" style="font-size: 0.9rem; font-weight: 500; color: var(--text-main); cursor: pointer; user-select: none;">强制重新下载（忽略已存在文件）</label>
+                  <span style="font-size: 0.75rem; color: var(--text-sub);">默认会跳过已下载的文件以便续传；开启后即使文件已存在也重新拉取并覆盖</span>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="setting-force-redownload">
                   <span class="slider round"></span>
                 </label>
               </div>
@@ -273,12 +284,18 @@
         <span id="modal-speed">0 KB/s</span>
       </div>
       <div class="modal-status" id="modal-status-text">准备下载...</div>
+      <div id="modal-detail" class="modal-detail hidden">
+        <div class="detail-row"><span>已完成</span><strong id="detail-done">0</strong></div>
+        <div class="detail-row"><span>已存在跳过</span><strong id="detail-skipped">0</strong></div>
+        <div class="detail-row"><span>失败</span><strong id="detail-failed">0</strong></div>
+        <ul id="detail-warnings" class="detail-warnings"></ul>
+      </div>
       <div class="modal-actions">
         <button id="btn-close-modal" class="btn btn-outline hidden">关闭窗口</button>
       </div>
     </div>
   </div>
 
-  <script src="/app.js?v=1.1.0"></script>
+  <script src="/app.js?v=1.1.1"></script>
 </body>
 </html>

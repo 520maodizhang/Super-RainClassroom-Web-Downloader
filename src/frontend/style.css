@@ -904,6 +904,39 @@ input:checked + .slider:before {
   margin-bottom: 1.5rem;
 }
 
+.modal-detail {
+  background: rgba(0, 0, 0, 0.18);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+  font-size: 0.8rem;
+}
+
+.modal-detail .detail-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.2rem 0;
+  color: var(--text-sub);
+}
+
+.modal-detail .detail-row strong {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.detail-warnings {
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+  max-height: 120px;
+  overflow-y: auto;
+  color: var(--text-sub);
+  line-height: 1.5;
+}
+
+.detail-warnings:empty {
+  display: none;
+}
+
 .modal-actions {
   display: flex;
   justify-content: center;

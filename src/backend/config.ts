@@ -24,6 +24,7 @@ export interface Config {
   showArchived: boolean;
   autoConvertPdf: boolean;
   autoConvertPpt: boolean;
+  forceRedownload?: boolean;
   yuketangUrl: string;
   yuketangWsUrl: string;
   examUrl: string;
@@ -72,6 +73,7 @@ export async function loadConfig(): Promise<Config> {
         showArchived: false,
         autoConvertPdf: false,
         autoConvertPpt: false,
+        forceRedownload: false,
         yuketangUrl: "https://changjiang.yuketang.cn",
         yuketangWsUrl: "wss://changjiang.yuketang.cn/wsapp/",
         examUrl: "https://changjiang-exam.yuketang.cn",

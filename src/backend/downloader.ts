@@ -770,14 +770,16 @@ export async function downloadLesson(
           const slide = slidesMap.get(sIdx)!;
           
           let alreadyExists = false;
-          try {
-            const stat = await fs.stat(slideFileName);
-            if (stat.size > 0) {
-              alreadyExists = true;
-              skippedCount++;
-              totalBytes += stat.size;
-            }
-          } catch {}
+          if (!config.forceRedownload) {
+            try {
+              const stat = await fs.stat(slideFileName);
+              if (stat.size > 0) {
+                alreadyExists = true;
+                skippedCount++;
+                totalBytes += stat.size;
+              }
+            } catch {}
+          }
 
           let imgBuffer: Buffer | null = null;
           if (!alreadyExists) {
@@ -809,12 +811,14 @@ export async function downloadLesson(
             }
 
             let pAlreadyExists = false;
-            try {
-              const stat = await fs.stat(problemFileName);
-              if (stat.size > 0) {
-                pAlreadyExists = true;
-              }
-            } catch {}
+            if (!config.forceRedownload) {
+              try {
+                const stat = await fs.stat(problemFileName);
+                if (stat.size > 0) {
+                  pAlreadyExists = true;
+                }
+              } catch {}
+            }
 
             if (!pAlreadyExists) {
               if (alreadyExists) {
