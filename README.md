@@ -201,11 +201,13 @@ bun test
 
 ## 致谢与参考项目
 
-> 说实话，这个项目能走到今天，站在了巨人的肩膀上——而这个巨人，就是原作者 **chlchi**。
+> 说实话，这个项目能走到今天，站在了巨人的肩膀上——而真正撑起这片天的，是 **Sonder9999**。
 
-首先要把最诚挚的感谢，献给原作者 **[chlchi / RainClassroom-Exam-Downloader](https://github.com/chlchi/RainClassroom-Exam-Downloader)**（MIT 协议）。本项目整个骨架——扫码登录握手、HAR 离线解析、后台下载队列、课件转 PDF/PPTX、随堂习题提取、以及那套清爽的卡片式 UI——全部源自他的原创工作。可以说没有他这份开源，就没有我们后来的一切魔改。作为「小迷弟」，必须说一句：**架构干净、思路清晰、代码耐看，是真的强，膜拜！** 🙇 后续我们做的多站点、搜索、教师显示、目录泛化和工程化加固，都只是在他打好的地基上添砖加瓦，向原作者致敬。
+首先要把最诚挚的感谢，献给 **[Sonder9999 / Sonder | ゾンダー](https://github.com/Sonder9999)**：上游仓库的 **13 个原始提交全部出自他手**（git 署名 `sonder <2734165908@qq.com>`，GitHub 贡献者列表里也只有他一个人）。本项目的整个骨架——扫码登录握手、HAR 离线解析、后台下载队列、课件转 PDF/PPTX、随堂习题提取，以及那套清爽的卡片式 UI——都是他一行行写出来的。真的想说一句：**架构干净、思路清晰、代码耐看，是真强，膜拜！** 🙇 作为「小迷弟」，我们后来做的多站点、搜索、教师显示、目录泛化和工程化加固，都只是在他打好的地基上添砖加瓦。
 
-同时感谢以下优秀项目提供的 API 字段与交互参考：
+同时感谢 **[chlchi / chichi](https://github.com/chlchi)**：我们克隆的上游仓库 [`chlchi/RainClassroom-Exam-Downloader`](https://github.com/chlchi/RainClassroom-Exam-Downloader) 挂在他名下，是他让这份开源有了落地的舞台（MIT 协议）。
+
+以下优秀项目也提供了 API 字段与交互参考：
 
 - **[ChangjiangRainClassroomAssistant](https://github.com/Zeshawn-z/ChangjiangRainClassroomAssistant)**：提供了大量长江雨课堂 API 返回字段格式与网络交互参考。
 - **[RainClassroomAssitant-standalone](https://github.com/Sonder9999/RainClassroomAssitant-standalone)** 与 **[ChangjiangRainClassroomAssistant (Fork)](https://github.com/Sonder9999/ChangjiangRainClassroomAssistant)**：感谢 Sonder 的实现，是本项目早期学习与借鉴的重要来源。
