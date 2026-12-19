@@ -177,6 +177,11 @@ body {
 .btn {
   border: none;
   background: none;
+  /* Bare .btn (e.g. "选当前文件夹") used to fall back to the browser's
+     default ButtonText (near-black), invisible on the dark card. Inherit the
+     theme text color; colored variants below override this. */
+  color: inherit;
+  font-family: var(--font-sans);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
