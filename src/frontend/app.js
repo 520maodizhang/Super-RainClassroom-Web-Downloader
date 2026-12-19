@@ -987,7 +987,9 @@ async function openFolderPicker() {
       btn.onclick = () => loadFolderList(root.path);
       folderShortcutsEl.appendChild(btn);
     });
-  } catch {}
+  } catch (err) {
+    console.warn("[App] Failed to load folder picker shortcuts:", err);
+  }
   const current = document.getElementById("setting-download-dir").value.trim();
   await loadFolderList(current || "");
 }

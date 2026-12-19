@@ -1,7 +1,7 @@
 import { expect, test, describe, beforeAll, afterAll } from "bun:test";
 import { promises as fs } from "fs";
 import { join } from "path";
-import { broadcastProgress, downloadLesson, progressClients } from "../src/backend/downloader";
+import { broadcastProgress, downloadLesson, progressClients, writeManifest } from "../src/backend/downloader";
 import { updateConfig, resetConfigCache } from "../src/backend/config";
 import { app } from "../src/index";
 import { HAS_HAR_SAMPLES } from "./har-fixtures";
@@ -204,6 +204,31 @@ describe("Progress broadcast detail (no false success)", () => {
       expect(cap.received[0].detail).toBeUndefined();
     } finally {
       cap.cleanup();
+    }
+  });
+});
+
+describe("Download manifest", () => {
+  test("writes a readable manifest with files and warnings", async () => {
+    const dir = join(process.cwd(), "test_downloads", "manifest-check");
+    await fs.mkdir(dir, { recursive: true });
+    try {
+      await writeManifest(dir, {
+        courseName: "测试课程",
+        lessonTitle: "第一节",
+        lessonId: "123",
+        leafType: 8,
+        downloadedAt: "2026-12-19T00:00:00.000Z",
+        sourceUrl: "https://example.com/chapter",
+        files: ["001.jpg", "002.jpg"],
+        warnings: ["缺失幻灯片：003.jpg"]
+      });
+      const manifest = JSON.parse(await fs.readFile(join(dir, "manifest.json"), "utf-8"));
+      expect(manifest.courseName).toBe("测试课程");
+      expect(manifest.files).toHaveLength(2);
+      expect(manifest.warnings[0]).toContain("缺失幻灯片");
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
     }
   });
 });

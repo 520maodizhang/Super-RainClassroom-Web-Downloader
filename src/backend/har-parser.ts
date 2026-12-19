@@ -135,7 +135,9 @@ export async function initHarIndex(): Promise<void> {
             if (classroomId && courseName) {
               seenCourses.set(classroomId, { id: classroomId, name: courseName, courseSign, term, teacher });
             }
-          } catch {}
+          } catch (err: any) {
+            console.warn(`[HAR] Failed to parse chapter response in ${fileRelativePath}:`, err?.message || err);
+          }
         }
 
         // Course-list responses in a HAR also carry instructor names. Merge them
@@ -161,7 +163,9 @@ export async function initHarIndex(): Promise<void> {
                 });
               }
             }
-          } catch {}
+          } catch (err: any) {
+            console.warn(`[HAR] Failed to parse course-list response in ${fileRelativePath}:`, err?.message || err);
+          }
         }
       }
       console.log(`[HAR] Successfully indexed ${entriesCount} entries from ${fileRelativePath}`);

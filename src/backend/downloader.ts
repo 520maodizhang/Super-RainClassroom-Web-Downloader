@@ -16,6 +16,27 @@ export function cleanFilename(name: string): string {
   return name.replace(/[\\/:*?"<>|]/g, "_").trim();
 }
 
+export interface DownloadManifest {
+  courseName: string;
+  lessonTitle: string;
+  lessonId: string;
+  leafType: number;
+  downloadedAt: string;
+  sourceUrl: string;
+  files: string[];
+  warnings: string[];
+}
+
+/** Write a small JSON manifest next to the downloaded files so a later run can
+ * tell what was captured and what failed without manually browsing folders. */
+export async function writeManifest(targetDir: string, manifest: DownloadManifest): Promise<void> {
+  try {
+    await fs.writeFile(join(targetDir, "manifest.json"), JSON.stringify(manifest, null, 2), "utf-8");
+  } catch (err: any) {
+    console.warn(`[Downloader] Failed to write manifest in ${targetDir}:`, err?.message || err);
+  }
+}
+
 /**
  * Resolve the configured download directory to an absolute path.
  * Empty / "@downloads" -> OS Downloads folder (portable across machines);
@@ -567,6 +588,17 @@ export async function downloadLesson(
       await fs.writeFile(mdPath, mdLines.join("\n"), "utf-8");
       console.log(`[Downloader] Exam/Homework saved to ${mdPath}`);
 
+      await writeManifest(targetDir, {
+        courseName,
+        lessonTitle,
+        lessonId: resolvedLessonId,
+        leafType,
+        downloadedAt: new Date().toISOString(),
+        sourceUrl: `${config.examUrl}/exam_room/cover?exam_id=${resolvedLessonId}`,
+        files: [...downloadedFiles, `${cleanTitle}.md`],
+        warnings
+      });
+
       // A file was written, but it may contain nothing but placeholders.
       // Report honestly instead of always claiming success.
       const hasAnyContent = !!coverData || !!logsMatch || !!paperData || !!resultsData || downloadedFiles.length > 0;
@@ -617,7 +649,9 @@ export async function downloadLesson(
             dateStr = dateMatch[1];
           }
         }
-      } catch {}
+      } catch (err: any) {
+        console.warn(`[Downloader] Could not read offline review folder for ${courseName}:`, err?.message || err);
+      }
     }
 
     if (!dateStr) {
@@ -778,7 +812,11 @@ export async function downloadLesson(
                 skippedCount++;
                 totalBytes += stat.size;
               }
-            } catch {}
+            } catch (err: any) {
+              if (err?.code !== "ENOENT") {
+                console.warn(`[Downloader] Could not stat existing slide ${slideFileName}:`, err?.message || err);
+              }
+            }
           }
 
           let imgBuffer: Buffer | null = null;
@@ -817,7 +855,11 @@ export async function downloadLesson(
                 if (stat.size > 0) {
                   pAlreadyExists = true;
                 }
-              } catch {}
+              } catch (err: any) {
+                if (err?.code !== "ENOENT") {
+                  console.warn(`[Downloader] Could not stat existing problem image ${problemFileName}:`, err?.message || err);
+                }
+              }
             }
 
             if (!pAlreadyExists) {
@@ -848,7 +890,7 @@ export async function downloadLesson(
     const concurrencyLimit = config.concurrency || 5;
     await runWithConcurrency(tasks, concurrencyLimit, () => { failedCount++; });
 
-    // Convert slides to PDF/PPTX formats if requested
+    // Convert slides to PDF/PPTX formats if requested, then record a manifest
     for (const pres of downloadedPresentations) {
       await convertToPdfAndPpt(
         pres.targetDir,
@@ -857,6 +899,34 @@ export async function downloadLesson(
         !!config.autoConvertPdf,
         !!config.autoConvertPpt
       );
+
+      const presentFiles: string[] = [];
+      const missingFiles: string[] = [];
+      for (const slidePath of pres.slidePaths) {
+        const name = slidePath.slice(pres.targetDir.length + 1);
+        try {
+          const stat = await fs.stat(slidePath);
+          if (stat.size > 0) presentFiles.push(name);
+          else missingFiles.push(name);
+        } catch {
+          missingFiles.push(name);
+        }
+      }
+      const derivedFiles = [
+        ...presentFiles,
+        ...(config.autoConvertPdf ? [`${pres.folderName}.pdf`] : []),
+        ...(config.autoConvertPpt ? [`${pres.folderName}.pptx`] : [])
+      ];
+      await writeManifest(pres.targetDir, {
+        courseName,
+        lessonTitle,
+        lessonId: resolvedLessonId,
+        leafType,
+        downloadedAt: new Date().toISOString(),
+        sourceUrl: `${config.yuketangUrl}/mooc-api/v1/lms/learn/course/chapter?cid=${classroomId}`,
+        files: derivedFiles,
+        warnings: missingFiles.length ? [`缺失幻灯片：${missingFiles.join(", ")}`] : []
+      });
     }
 
     const detail: DownloadDetail = {
