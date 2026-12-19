@@ -1,49 +1,77 @@
-# Rain Classroom Web Downloader (雨课堂网页端课件下载器)
+# Super-RainClassroom Web Downloader（雨课堂网页端课件下载器 · 多站点增强版）
 
-一个基于 **Bun** 和 **ElysiaJS** 构建的雨课堂课件与试卷下载/备份工具。支持微信扫码登录、在线/离线双模式、自定义下载并发数以及随堂习题自动提取。
+> 一个基于 **Bun + ElysiaJS** 的雨课堂课件与试卷下载 / 备份工具。微信扫码登录、在线 / 离线双模式、多线程下载、随堂习题自动提取——并在此基础上，**原生支持长江 / 主站 / 黄河 / 荷塘四大站点**，把老师姓名带进课程卡片，让搜索、下载目录和界面体验全面升级。
 
----
-
-## 项目亮点与特性
-
-1. **微信扫码登录 (WeChat QR Login)**：直接在网页端显示登录二维码，扫码后后台自动与雨课堂主站及学堂在线 (Xuetangx) 进行 SSO Token 握手获取凭证，免去手动抓取 Cookie 的繁琐操作。
-2. **在线/离线双模式 (Online/Offline Toggle)**：
-   - **在线模式**：连接雨课堂服务器，直接拉取最新的课程、课件列表，并下载最新课件。
-   - **离线模式**：在无网络时自动读取 `docs/` 目录下的 `.har` 网络存档文件，并在网页前端渲染离线仪表盘，用于课件的历史浏览和查看。
-3. **学期归档过滤 (Term Filter)**：默认只显示当前活跃学期（如 2026 春季学期，代码 `202502`），可通过设置面板一键开启“显示归档课程”以备份历史学期的资料。
-4. **自定义配置 (Custom Setup)**：可在设置页面或配置文件中修改下载保存路径以及多线程并发限制，防止因请求过快被服务器临时限制连接。
-5. **课件与习题提取 (Slide & Problem Extraction)**：下载课件幻灯片时，系统会自动分析并提取包含随堂测试题目的幻灯片页，将其单独分类保存于 `problem/` 目录下，便于期末复习。
+这是 [`chlchi/RainClassroom-Exam-Downloader`](https://github.com/chlchi/RainClassroom-Exam-Downloader) 的增强分支。感谢原作者打下的好地基（详见文末[致谢](#致谢与参考项目)）。
 
 ---
 
-## 界面展示 (Screenshots)
+## 目录
 
-以下是该工具运行时的实际效果。我们已将截图重命名为标准的英文文件名，并在下方引入：
-
-1. **微信扫码登录界面**
-   ![微信扫码登录界面](images/screenshot_login.png)
-   *注：启动项目后，用户可在此界面通过微信扫码快速同步雨课堂的登录状态。*
-2. **课程仪表盘 (Dashboard)**
-   ![课程仪表盘](images/screenshot_dashboard.png)
-   *注：登录成功后进入的主界面，展示当前学期和归档的历史课程列表。*
-3. **课件下载中心**
-   ![课件下载中心](images/screenshot_download.png)
-4. **高级设置面板**
-   ![高级设置面板](images/screenshot_settings.png)
+- [项目亮点](#项目亮点)
+- [界面展示](#界面展示)
+- [快速开始](#快速开始)
+- [详细使用说明](#详细使用说明)
+- [常见问题](#常见问题)
+- [项目结构](#项目结构)
+- [测试](#测试)
+- [致谢与参考项目](#致谢与参考项目)
+- [开源许可证](#开源许可证)
+- [免责声明](#免责声明)
 
 ---
 
-## 快速开始 (Quick Start)
+## 项目亮点
 
-### 环境要求 (Prerequisites)
+在原版能力之上，本分支做了这些真正的改进：
 
-- 本项目基于 Bun 运行时开发，请确保您的系统已安装了 [Bun](https://bun.sh/)
+1. **四大站点，开箱即用**：登录页与设置页均可切换「长江雨课堂 / 雨课堂主站 / 黄河雨课堂 / 荷塘雨课堂」，也支持自定义站点地址。三类地址（主站 / WebSocket / 考试站）配置驱动，切换站点会即时刷新二维码并清理旧登录态。再也不用改源码里的写死域名。
+2. **老师姓名上卡片，搜索更聪明**：课程卡片直接显示授课教师；搜索框支持按**课程名 / 老师名 / 学期**即时筛选，并显示「找到 N / 共 M 门」。想找某位老师的课，输入名字即可。
+3. **点击课程，视角自动回到大纲**：课程排得再靠下，点一下卡片，页面会平滑滚回右侧章节大纲并高亮当前课程——再也不用手动往上翻找大纲。
+4. **下载目录真正泛用**：默认 `@downloads` 自动展开为**系统「下载」文件夹**（中英文目录名都兼容），换电脑、换账号照样对。支持绝对路径，填 `D:\课件` 就直接下载到那里，不再被拼到项目目录里。
+5. **选文件夹不用手打路径**：设置页提供「浏览」内置目录浏览器和「🖥️ 系统选择」原生文件夹窗口，选好即自动保存，直接下载即可。
+6. **动态学期过滤**：按当前日期自动推算活跃学期，不再写死 `202502`；一键开关即可显示已归档的历史学期课程。
+7. **稳定与工程化**：配置写入前校验 URL 与并发数；上游偶发 500 自动重试；切站清登录态不误伤考试站 Cookie；47 项回归测试守护改动。
 
-<!-- 注释：Bun 是一个高性能的现代 JavaScript 运行时。官方网站：https://bun.sh -->
+同时保留了原版的核心能力：
 
-### 1. 安装项目依赖
+- **微信扫码登录**：网页显示二维码，扫码后自动与雨课堂 / 学堂在线完成 SSO 握手，免去手动抓 Cookie。
+- **在线 / 离线双模式**：在线实时拉取课程；离线读取 `.har` 网络存档渲染历史仪表盘。
+- **多线程下载**：可调并发（默认 5），自动命名规整、避免冲突。
+- **课件转 PDF / PPTX**：下载图片后自动合并为高清 PDF / PPT（可在设置里开关）。
+- **随堂习题提取**：自动识别含随堂测试的幻灯片，单独归入 `problem/` 目录，期末复习神器。
 
-在项目根目录打开终端并运行：
+---
+
+## 界面展示
+
+以下截图均来自本增强版的真实运行界面。
+
+**1. 微信扫码登录**（登录前可选站点）
+
+![微信扫码登录](images/screenshot_login.png)
+
+**2. 课程控制台**（教师名 + 搜索 + 51 门课程）
+
+![课程控制台](images/screenshot_dashboard.png)
+
+**3. 章节大纲与课件下载**（点击课程后自动定位到大纲）
+
+![章节大纲与下载](images/screenshot_download.png)
+
+**4. 高级设置**（站点预设、下载目录、并发、归档与转换开关）
+
+![高级设置](images/screenshot_settings.png)
+
+---
+
+## 快速开始
+
+### 环境要求
+
+- 安装 [Bun](https://bun.sh/)（本项目基于 Bun 运行时，需 1.x 版本）。
+
+### 1. 安装依赖
 
 ```bash
 bun install
@@ -51,90 +79,155 @@ bun install
 
 ### 2. 配置文件
 
-项目使用 `config/default.json` 作为运行配置文件。
-你可以通过复制 `config/default.example.json` 来创建配置文件：
-
 ```bash
 cp config/default.example.json config/default.json
 ```
 
-*(注：如果启动时未找到 `default.json`，系统也会自动使用默认配置生成该文件。)*
-
-`default.example.json` 的具体格式如下：
+若启动时未找到 `default.json`，程序会自动生成一份默认配置。示例配置（已指向长江雨课堂）：
 
 ```json
 {
   "port": 3000,
   "hue": 165,
-  "downloadDir": "downloads",
+  "downloadDir": "@downloads",
   "concurrency": 5,
   "offlineMode": false,
   "showArchived": false,
-  "yuketangUrl": "https://www.yuketang.cn",
-  "yuketangWsUrl": "wss://www.yuketang.cn/wsapp/",
+  "autoConvertPdf": false,
+  "autoConvertPpt": false,
+  "yuketangUrl": "https://changjiang.yuketang.cn",
+  "yuketangWsUrl": "wss://changjiang.yuketang.cn/wsapp/",
+  "examUrl": "https://changjiang-exam.yuketang.cn",
   "cookies": {
     "sessionid": "",
     "csrftoken": "",
     "xtbz": "ykt",
     "university_id": "",
-    "platform_id": "3",
-    "_cf_bm": "",
-    "x_access_token": "",
-    "_abfpc": "",
-    "cna": "",
-    "sensorsdata2015jssdkcross": "",
-    "xt_lang": "zh"
+    "platform_id": "3"
   }
 }
 ```
 
-### 3. 运行项目
+> **注意**：`config/default.json` 含你的真实登录凭证，已被 `.gitignore` 忽略，**请勿提交或分享**。
 
-- **开发模式**（支持热重载，代码修改后自动重启）：
+### 3. 运行
 
-  ```bash
-  bun run dev
-  ```
-- **生产模式**（直接运行）：
+```bash
+bun run dev     # 开发模式，热重载
+bun start       # 生产模式
+```
 
-  ```bash
-  bun start
-  ```
-
-启动成功后，请在浏览器中访问：[http://localhost:3000](http://localhost:3000)
-
-<!-- 注释：默认运行于 3000 端口，若端口被占用可在 config 中修改 port 字段 -->
+启动后浏览器访问：<http://localhost:3000>
 
 ---
 
-## 致谢与参考项目 (Credits)
+## 详细使用说明
 
-在项目开发过程中，作者学习并借鉴了以下优秀的开源项目，特此致谢：
+### 登录与切站
 
-- **[ChangjiangRainClassroomAssistant](https://github.com/Zeshawn-z/ChangjiangRainClassroomAssistant)**
-  - 提供了大量长江雨课堂 API 返回字段格式和网络交互的参考。
-- **[RainClassroomAssitant-standalone](https://github.com/Sonder9999/RainClassroomAssitant-standalone)** 与 **[ChangjiangRainClassroomAssistant (Fork)](https://github.com/Sonder9999/ChangjiangRainClassroomAssistant)**
-- **[RainClassroom-Assistant](https://github.com/Fly-Playgroud/RainClassroom-Assistant)**
-  - 另一个优秀的雨课堂课件和习题 API 参考项目。
-- **[Firefly](https://github.com/CuteLeaf/Firefly)**
-  - 本项目网页端极简、柔和卡片式前端 UI 配色和夜间模式的设计灵感来源。
+1. 首次打开会看到扫码登录页。在「登录站点」下拉框选择你的学校平台（长江 / 主站 / 黄河 / 荷塘），页面会**立即刷新二维码**并显示当前站点。
+2. 用微信扫描二维码，扫码成功后页面显示「登录成功」及当前站点，Cookies 自动保存到本地配置。
+3. 想换站点：点「重新扫码登录」回到登录页切换，或在「系统设置 → 雨课堂站点预设」里改。切换站点会清空旧登录态，需要重新扫码。
+4. 上岸后看到登录成功界面，点下方「课程控制台」进入主界面；顶部右上角可切换离线模式、切换日/夜主题。
+
+### 找课与看大纲
+
+1. 控制台左侧「我听的课」默认显示当前活跃学期的全部课程，每门卡片展示**课程名 + 授课教师 + 学期**。
+2. 搜索框支持课程名 / 老师名 / 学期即时筛选，例如输入「韩薇」或「数据结构」，右上角显示「找到 N / 共 M 门课程」；点 ✕ 清空。
+3. 点击任意课程卡片，视角会自动平滑滚到右侧「章节大纲」，列出该课程的课件 / 活动条目。
+4. 想看已结课的历史课程：到「系统设置」开启「显示已归档的旧学期课程」。
+
+### 下载课件
+
+1. 在右侧大纲里，找到目标条目，点条目上的「下载课件」按钮即可开始下载。
+2. 下载目录：
+   - **默认值** `@downloads` = 系统「下载」文件夹，换电脑也正确。
+   - **想改目录**：到「系统设置 → 下载输出目录」，点「浏览」用内置目录浏览器选，或点「🖥️ 系统选择」弹出系统原生文件夹窗口；选好即自动保存，提示「已保存，课件将下载到 …」。也可直接填绝对路径（如 `D:\课件`）。
+3. 并发数：设置页「下载并发限制（线程数）」，默认 5，范围 1–10。网络不稳可适当调小，避免被限流。
+4. 下载完成后：
+   - 开启「自动转换为 PDF / PPTX」会额外在目录生成合并后的单份高清文件。
+   - 含随堂测试的幻灯片会自动归入 `problem/` 子目录。
+
+### 离线模式（无网络 / 浏览历史存档）
+
+1. 把抓取的 `.har` 网络存档放入 `docs/` 目录。
+2. 打开页面右上角「离线模式」开关，系统改从 `.har` 文件解析课程与大纲，渲染离线仪表盘，供历史浏览。
+3. 离线模式的课程同样带教师名、同样支持搜索。
 
 ---
 
-## 📜 开源许可证 (License)
+## 常见问题
 
-本项目基于 **[MIT License](https://opensource.org/licenses/MIT)** 进行开源发布。
-
-您可在此仓库中自由使用、修改和分发本项目代码，但须在您的修改版本中附带 MIT 版权声明。
+- **扫码后没进下载界面？** 确认站点选对（长江用户选「长江雨课堂」）；若换过站点，点「重新扫码登录」重新扫码。若 Cookie 失效，清掉 `config/default.json` 里的 `sessionid` 再重新登录。
+- **下载没到指定目录？** 目录选择后应自动保存并提示；若手动改过配置记得点「保存自定义设置」。填绝对路径（如 `D:\课件`）会直接写到该处。
+- **课程列表变空 / 一直转圈？** 上游接口偶发 500，程序已自动重试 3 次；仍失败可稍后重试，或切到离线模式浏览存档。
+- **页面样式没更新？** 静态资源带版本号，强制刷新（Ctrl+F5）可清掉浏览器缓存。
+- **端口冲突？** 修改 `config/default.json` 的 `port` 字段。
 
 ---
 
-## ⚖️ 免责声明 (Disclaimer)
+## 项目结构
+
+```
+src/
+├── backend/
+│   ├── config.ts          # 配置读写 + 校验 + 站点切换
+│   ├── auth.ts            # 扫码登录 / SSO 握手
+│   ├── offline-routes.ts  # 在线课程代理 / 离线模式路由
+│   ├── har-parser.ts      # .har 存档解析
+│   ├── teacher.ts         # 教师字段统一提取
+│   ├── term.ts            # 动态学期推算
+│   ├── downloader.ts      # 课件下载与转换
+│   ├── paths.ts           # 下载目录 / @downloads 解析
+│   ├── fs-browser.ts      # 内置目录浏览器
+│   └── native-picker.ts   # 系统原生文件夹选择
+├── frontend/              # index.html / app.js / style.css
+└── index.ts               # 服务入口与 API 路由
+test/                      # 回归测试
+images/                    # README 截图
+```
+
+---
+
+## 测试
+
+```bash
+bun test
+```
+
+当前：47 项通过 / 7 项跳过（缺少 gitignored 的 HAR 样本）/ 0 失败。测试运行于临时配置目录，不会污染你的真实 `config/default.json`。
+
+---
+
+## 致谢与参考项目
+
+> 说实话，这个项目能走到今天，站在了巨人的肩膀上——而这个巨人，就是原作者 **chlchi**。
+
+首先要把最诚挚的感谢，献给原作者 **[chlchi / RainClassroom-Exam-Downloader](https://github.com/chlchi/RainClassroom-Exam-Downloader)**（MIT 协议）。本项目整个骨架——扫码登录握手、HAR 离线解析、后台下载队列、课件转 PDF/PPTX、随堂习题提取、以及那套清爽的卡片式 UI——全部源自他的原创工作。可以说没有他这份开源，就没有我们后来的一切魔改。作为「小迷弟」，必须说一句：**架构干净、思路清晰、代码耐看，是真的强，膜拜！** 🙇 后续我们做的多站点、搜索、教师显示、目录泛化和工程化加固，都只是在他打好的地基上添砖加瓦，向原作者致敬。
+
+同时感谢以下优秀项目提供的 API 字段与交互参考：
+
+- **[ChangjiangRainClassroomAssistant](https://github.com/Zeshawn-z/ChangjiangRainClassroomAssistant)**：提供了大量长江雨课堂 API 返回字段格式与网络交互参考。
+- **[RainClassroomAssitant-standalone](https://github.com/Sonder9999/RainClassroomAssitant-standalone)** 与 **[ChangjiangRainClassroomAssistant (Fork)](https://github.com/Sonder9999/ChangjiangRainClassroomAssistant)**：感谢 Sonder 的实现，是本项目早期学习与借鉴的重要来源。
+- **[RainClassroom-Assistant](https://github.com/Fly-Playgroud/RainClassroom-Assistant)**：另一个优秀的雨课堂课件与习题 API 参考项目。
+- **[Firefly](https://github.com/CuteLeaf/Firefly)**：本项目网页端极简、柔和的卡片式 UI 配色与夜间模式灵感来源。
+
+站在这些肩膀上，我们只是把「能用」往「好用、稳定、泛用」又推了一小步。
+
+---
+
+## 开源许可证
+
+本项目基于 **[MIT License](https://opensource.org/licenses/MIT)** 开源。你可自由使用、修改与分发，但须保留 MIT 版权声明。原作者 [chlchi](https://github.com/chlchi/RainClassroom-Exam-Downloader) 的版权声明同样保留于 [LICENSE](LICENSE) 文件中。
+
+---
+
+## 免责声明
 
 > [!WARNING]
 > **在下载或运行本项目前，请仔细阅读以下条款。使用本软件即代表您已知悉并完全同意以下内容：**
 
-1. **学术研究与复习用途**：本项目仅限个人用于学术研究、对自身已选课程的课件/习题进行备份以便离线复习。请勿将下载获得的任何课件、讲义、视频、随堂测试等资料用于商业用途、网络传播或其他任何侵犯教师及学校知识产权的行为。
-2. **拒绝辅助违规行为**：本项目为**只读备份与课件整理工具**，**不提供**任何自动挂机刷课、课后作业自动答题、网课签到等违反学校管理规定或雨课堂服务协议的辅助功能。请勿尝试修改代码以实现任何破坏教学公平性的作弊行为。
-3. **平台策略与封号风险**：雨课堂及学堂在线平台可能会不定期更新安全限制和反爬虫策略。因使用本项目导致 IP 暂时性限流、账号功能受限、封禁等，项目作者不承担任何间接或直接责任。建议控制下载并发数（默认设置为 5 线程），合理下载，不要对平台服务器造成压力。
-4. **无担保声明**：本项目“按原样 (As Is)”提供，不附带任何明示或暗示的保证（包括但不限于对接口未来持续可用性、备份数据完整性的保证）。
+1. **学术研究与复习用途**：本项目仅限个人用于学术研究、对自身已选课程的课件 / 习题进行备份以便离线复习。请勿将下载获得的任何课件、讲义、视频、随堂测试等资料用于商业用途、网络传播或其他侵犯教师及学校知识产权的行为。
+2. **拒绝辅助违规行为**：本项目为**只读备份与课件整理工具**，**不提供**任何自动挂机刷课、课后作业自动答题、网课签到等违反学校管理规定或雨课堂服务协议的辅助功能。请勿修改代码以实现任何破坏教学公平性的作弊行为。
+3. **平台策略与封号风险**：雨课堂及学堂在线平台可能不定期更新安全限制和反爬策略。因使用本项目导致 IP 临时限流、账号功能受限、封禁等，项目作者不承担任何直接或间接责任。建议控制并发数（默认 5），合理下载，勿对平台服务器造成压力。
+4. **无担保声明**：本项目按「原样 (As Is)」提供，不附带任何明示或暗示的保证（包括但不限于接口未来持续可用性、备份数据完整性的保证）。
