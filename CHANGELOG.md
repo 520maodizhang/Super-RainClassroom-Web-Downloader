@@ -4,6 +4,15 @@
 > 此日期之前的提交均来自上游仓库（github.com/chlchi/RainClassroom-Exam-Downloader），
 > 不属于本次贡献。
 
+## [1.2.0] - 2026-12-19 — 下载可靠性与批量操作
+
+贡献者：Aliya (@520maodizhang)
+
+### 修复
+- **消除"假成功"**：考试/作业下载中封面、试卷、答题结果、活动日志任一抓取失败不再只打日志后继续；全部无数据时明确报 `failed`，部分缺失报 `partial` 并附带缺失项清单；幻灯片下载失败会计数并上报，不再无条件广播 `completed`。
+- 进度消息新增 `detail` 字段（downloaded / skipped / failed / total / warnings）与 `partial` 状态，前端按真实结果显示成功、部分成功或失败原因。
+- 测试新增 3 项进度广播用例；`bun test` 50 通过 / 7 跳过 / 0 失败。
+
 ## [1.1.0] - 2026-12-18 — 长江雨课堂 / 多站点支持与工程健壮性改进
 
 贡献者：Aliya (@520maodizhang)

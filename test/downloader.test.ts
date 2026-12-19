@@ -1,7 +1,7 @@
 import { expect, test, describe, beforeAll, afterAll } from "bun:test";
 import { promises as fs } from "fs";
 import { join } from "path";
-import { downloadLesson } from "../src/backend/downloader";
+import { broadcastProgress, downloadLesson, progressClients } from "../src/backend/downloader";
 import { updateConfig, resetConfigCache } from "../src/backend/config";
 import { app } from "../src/index";
 import { HAS_HAR_SAMPLES } from "./har-fixtures";
@@ -148,5 +148,62 @@ describe("Downloader Queue and Problem Extraction Tests", () => {
       autoConvertPdf: false,
       autoConvertPpt: false
     });
+  });
+});
+
+describe("Progress broadcast detail (no false success)", () => {
+  function captureBroadcast() {
+    const received: any[] = [];
+    const mockClient = { send: (payload: string) => received.push(JSON.parse(payload)) };
+    progressClients.add(mockClient);
+    return {
+      received,
+      cleanup: () => progressClients.delete(mockClient)
+    };
+  }
+
+  test("partial status carries counts and warnings", () => {
+    const cap = captureBroadcast();
+    try {
+      broadcastProgress("lesson-1", 100, "0 KB/s", "partial", {
+        downloaded: 8,
+        skipped: 2,
+        failed: 1,
+        total: 11,
+        warnings: ["1 张幻灯片下载失败"]
+      });
+      expect(cap.received).toHaveLength(1);
+      const msg = cap.received[0];
+      expect(msg.status).toBe("partial");
+      expect(msg.detail.failed).toBe(1);
+      expect(msg.detail.skipped).toBe(2);
+      expect(msg.detail.warnings[0]).toContain("幻灯片下载失败");
+    } finally {
+      cap.cleanup();
+    }
+  });
+
+  test("failed status carries the reason instead of a bare flag", () => {
+    const cap = captureBroadcast();
+    try {
+      broadcastProgress("lesson-2", 0, "0 KB/s", "failed", {
+        warnings: ["未获取到任何可用数据"]
+      });
+      expect(cap.received[0].status).toBe("failed");
+      expect(cap.received[0].detail.warnings[0]).toContain("未获取到任何可用数据");
+    } finally {
+      cap.cleanup();
+    }
+  });
+
+  test("completed status still works without detail for backward compatibility", () => {
+    const cap = captureBroadcast();
+    try {
+      broadcastProgress("lesson-3", 100, "0 KB/s", "completed");
+      expect(cap.received[0].status).toBe("completed");
+      expect(cap.received[0].detail).toBeUndefined();
+    } finally {
+      cap.cleanup();
+    }
   });
 });

@@ -715,10 +715,26 @@ function updateProgressUI(data) {
       modalSpeed.textContent = "0 KB/s";
       btnCloseModal.classList.remove("hidden");
       break;
-    case "failed":
-      modalStatusText.textContent = "❌ 下载失败！请检查您的网络连接或 cookie 是否过期。";
+    case "partial": {
+      const d = data.detail || {};
+      const parts = [`⚠️ 部分下载成功：${d.downloaded ?? "?"}/${d.total ?? "?"} 项完成`];
+      if (d.skipped) parts.push(`${d.skipped} 项已存在跳过`);
+      if (d.failed) parts.push(`${d.failed} 项失败`);
+      if (d.warnings?.length) parts.push(d.warnings.join("；"));
+      modalStatusText.textContent = parts.join("。") + "。文件已保存在指定目录。";
+      modalProgressBar.style.width = "100%";
+      modalPercent.textContent = "100%";
       btnCloseModal.classList.remove("hidden");
       break;
+    }
+    case "failed": {
+      const reasons = data.detail?.warnings?.length ? data.detail.warnings.join("；") : "请检查网络连接或 cookie 是否过期";
+      modalStatusText.textContent = `❌ 下载失败：${reasons}`;
+      modalProgressBar.style.width = "0%";
+      modalPercent.textContent = "0%";
+      btnCloseModal.classList.remove("hidden");
+      break;
+    }
   }
 }
 

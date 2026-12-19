@@ -29,18 +29,30 @@ export function resolveDownloadDir(downloadDir: string, cwd: string = process.cw
 // WebSocket progress clients Set
 export const progressClients = new Set<any>();
 
+export type DownloadStatus = "pending" | "downloading" | "completed" | "partial" | "failed";
+
+export interface DownloadDetail {
+  warnings?: string[];
+  downloaded?: number;
+  skipped?: number;
+  failed?: number;
+  total?: number;
+}
+
 export function broadcastProgress(
   lessonId: string,
   percent: number,
   speed: string,
-  status: "pending" | "downloading" | "completed" | "failed"
+  status: DownloadStatus,
+  detail?: DownloadDetail
 ) {
   const payload = JSON.stringify({
     type: "download_progress",
     lessonId,
     percent,
     speed,
-    status
+    status,
+    ...(detail ? { detail } : {})
   });
   for (const client of progressClients) {
     try {
@@ -357,21 +369,25 @@ export async function downloadLesson(
         console.warn(`[Downloader] Automatic XuetangX auth refresh failed:`, authErr.message || authErr);
       }
 
+      const warnings: string[] = [];
+
       let coverData: any = null;
       let logsMatch: any = null;
 
       try {
         const targetTypes = leafType === 5 ? [5] : [4, 9, 2];
         logsMatch = await findActivityInLogs(classroomId, lessonTitle, targetTypes);
-      } catch (err) {
+      } catch (err: any) {
         console.warn(`[Downloader] Failed to fetch logs for cover/attachment resolution:`, err);
+        warnings.push("活动日志（封面/附件来源）获取失败");
       }
 
       try {
         const coverUrl = `${config.examUrl}/exam_room/cover?exam_id=${resolvedLessonId}`;
         coverData = await fetchFromXuetangx(coverUrl);
-      } catch (err) {
+      } catch (err: any) {
         console.warn(`[Downloader] Failed to fetch exam cover data:`, err);
+        warnings.push("考试封面数据获取失败");
       }
 
       let paperData: any = null;
@@ -380,15 +396,17 @@ export async function downloadLesson(
       try {
         const paperUrl = `${config.examUrl}/exam_room/show_paper?exam_id=${resolvedLessonId}`;
         paperData = await fetchFromXuetangx(paperUrl);
-      } catch (err) {
+      } catch (err: any) {
         console.warn(`[Downloader] Failed to fetch exam paper questions:`, err);
+        warnings.push("试卷题目获取失败");
       }
 
       try {
         const resultsUrl = `${config.examUrl}/exam_room/problem_results?exam_id=${resolvedLessonId}`;
         resultsData = await fetchFromXuetangx(resultsUrl);
-      } catch (err) {
+      } catch (err: any) {
         console.warn(`[Downloader] Failed to fetch exam problem results:`, err);
+        warnings.push("答题结果获取失败");
       }
 
       const title = coverData?.data?.title || logsMatch?.title || lessonTitle;
@@ -424,6 +442,7 @@ export async function downloadLesson(
               }
             } catch (err) {
               console.error(`[Downloader] Failed to download attachment ${attName}:`, err);
+              warnings.push(`附件「${attName}」下载失败`);
             }
           }
         }
@@ -542,7 +561,22 @@ export async function downloadLesson(
       await fs.writeFile(mdPath, mdLines.join("\n"), "utf-8");
       console.log(`[Downloader] Exam/Homework saved to ${mdPath}`);
 
-      broadcastProgress(lessonId, 100, "0 KB/s", "completed");
+      // A file was written, but it may contain nothing but placeholders.
+      // Report honestly instead of always claiming success.
+      const hasAnyContent = !!coverData || !!logsMatch || !!paperData || !!resultsData || downloadedFiles.length > 0;
+      const detail: DownloadDetail = {
+        warnings,
+        downloaded: downloadedFiles.length + (problems.length > 0 ? 1 : 0),
+        total: attachments.length + (paperData ? 1 : 0)
+      };
+      if (!hasAnyContent) {
+        broadcastProgress(lessonId, 0, "0 KB/s", "failed", {
+          ...detail,
+          warnings: [...warnings, "未获取到任何可用数据，生成的文件只有占位内容"]
+        });
+      } else {
+        broadcastProgress(lessonId, 100, "0 KB/s", warnings.length > 0 ? "partial" : "completed", detail);
+      }
       return;
     }
 
@@ -682,6 +716,8 @@ export async function downloadLesson(
 
     let completedCount = 0;
     let totalBytes = 0;
+    let skippedCount = 0;
+    let failedCount = 0;
     const startTime = Date.now();
 
     const downloadedPresentations: {
@@ -730,6 +766,7 @@ export async function downloadLesson(
             const stat = await fs.stat(slideFileName);
             if (stat.size > 0) {
               alreadyExists = true;
+              skippedCount++;
               totalBytes += stat.size;
             }
           } catch {}
@@ -795,9 +832,9 @@ export async function downloadLesson(
       downloadedPresentations.push({ targetDir, folderName, slidePaths });
     }
 
-    // Run tasks with concurrency limit
+    // Run tasks with concurrency limit, counting per-slide failures instead of swallowing them
     const concurrencyLimit = config.concurrency || 5;
-    await runWithConcurrency(tasks, concurrencyLimit);
+    await runWithConcurrency(tasks, concurrencyLimit, () => { failedCount++; });
 
     // Convert slides to PDF/PPTX formats if requested
     for (const pres of downloadedPresentations) {
@@ -810,7 +847,25 @@ export async function downloadLesson(
       );
     }
 
-    broadcastProgress(lessonId, 100, "0 KB/s", "completed");
+    const detail: DownloadDetail = {
+      downloaded: Math.max(0, completedCount - failedCount),
+      skipped: skippedCount,
+      failed: failedCount,
+      total: totalSlidesCount
+    };
+    if (totalSlidesCount === 0) {
+      broadcastProgress(lessonId, 0, "0 KB/s", "failed", {
+        ...detail,
+        warnings: ["未解析到任何幻灯片，可能课件尚未上传或鉴权失败"]
+      });
+    } else if (failedCount > 0) {
+      broadcastProgress(lessonId, 100, "0 KB/s", "partial", {
+        ...detail,
+        warnings: [`${failedCount} 张幻灯片下载失败，已完成的文件仍然可用`]
+      });
+    } else {
+      broadcastProgress(lessonId, 100, "0 KB/s", "completed", detail);
+    }
   } catch (err: any) {
     console.error(`[Downloader] Failed to download lesson ${lessonId}:`, err);
     broadcastProgress(lessonId, 0, "0 KB/s", "failed");
@@ -818,7 +873,11 @@ export async function downloadLesson(
   }
 }
 
-async function runWithConcurrency<T>(tasks: (() => Promise<T>)[], limit: number): Promise<T[]> {
+async function runWithConcurrency<T>(
+  tasks: (() => Promise<T>)[],
+  limit: number,
+  onError?: (index: number, err: any) => void
+): Promise<T[]> {
   const results: T[] = new Array(tasks.length);
   let index = 0;
   async function worker() {
@@ -828,6 +887,7 @@ async function runWithConcurrency<T>(tasks: (() => Promise<T>)[], limit: number)
         results[currentIndex] = await tasks[currentIndex]();
       } catch (err) {
         console.error(`[Concurrency] Task ${currentIndex} failed:`, err);
+        onError?.(currentIndex, err);
       }
     }
   }
